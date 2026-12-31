@@ -1,0 +1,14 @@
+namespace plasmagram
+
+// Times are wall-clock nanoseconds, so that they still mean something after a restart.
+
+/// When a value written now expires, if it ever does.
+priv fn expiry_time(lifetime: Option<std.time.Duration>) -> Option<i64> needs { std.sys.Clock } {
+    let .Some(length) = lifetime else { return .None }
+    .Some(std.time.wall_ns() + length.ns)
+}
+
+priv fn has_expired(expires_at: Option<i64>, now: i64) -> bool {
+    let .Some(at) = expires_at else { return false }
+    at <= now
+}

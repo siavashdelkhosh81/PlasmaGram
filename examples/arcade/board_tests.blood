@@ -1,0 +1,15 @@
+namespace arcade
+
+test "the bot takes a winning square before it blocks" {
+    assert reply_move("XX.OO....") == "XX.OOO..."
+}
+
+test "the bot blocks a line of yours" {
+    assert reply_move("XX..O....") == "XXO.O...."
+}
+
+test "three in a row wins and a full board is a draw" {
+    assert ending("XXXOO....") == .Won
+    assert ending("XOXXOOOXX") == .Draw
+    assert ending(EMPTY_BOARD) == .Playing
+}

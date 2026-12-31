@@ -1,0 +1,12 @@
+Package {
+    name: "arcade"
+    version: "0.1.0"
+    entry: "arcade.main"
+    src: "."
+    deps: [
+        Dep { name: "plasmagram", source: .Path { path: "../.." }, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio] }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "tls", source: .Blood, caps: [.Fs] }
+        Dep { name: "regex", source: .Blood }
+    ]
+}

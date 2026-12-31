@@ -1,0 +1,57 @@
+namespace plasmagram
+
+/// Tells what happened to a `Shelf.Recorder`.
+pub shareable service ShelfLog {
+    /// One line per step, such as "read 42" or "write 42 1".
+    fn steps() -> Vec<str>;
+}
+
+/// A shelf with one value at first, that writes down each step.
+pub layer Shelf.Recorder(first_key: str, first_value: str): Shelf, ShelfLog {
+    let values: Shared<std.sync.Mutex<Vec<(str, str)>>> = start_with(first_key, first_value)
+    let log: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    defer release_values(move values)
+    defer release_log(move log)
+
+    fn read(key: str) -> Option<str> fails { ShelfFailed } {
+        log.with_mutex { mut log => log.push("read $key") }
+        values.with_mutex { values => value_of(values, key) }
+    }
+    fn write(key: str, value: str) -> () fails { ShelfFailed } {
+        log.with_mutex { mut log => log.push("write $key $value") }
+        values.with_mutex { mut values =>
+            values.retain { entry => entry.0 != key }
+            values.push((key.clone(), value.clone()))
+        }
+    }
+    fn erase(key: str) -> () fails { ShelfFailed } {
+        log.with_mutex { mut log => log.push("erase $key") }
+        values.with_mutex { mut values => values.retain { entry => entry.0 != key } }
+    }
+    fn steps() -> Vec<str> { log.with_mutex { log => log.clone() } }
+}
+
+fn start_with(key: str, value: str) -> Shared<std.sync.Mutex<Vec<(str, str)>>> {
+    Shared.new_mutex([(key.clone(), value.clone())])
+}
+
+fn value_of(values: Vec<(str, str)>, key: str) -> Option<str> {
+    for entry in values {
+        if entry.0 == key { return .Some(entry.1.clone()) }
+    }
+    .None
+}
+
+fn release_values(move values: Shared<std.sync.Mutex<Vec<(str, str)>>>) { Shared.release_mutex(move values) }
+
+fn release_log(move log: Shared<std.sync.Mutex<Vec<str>>>) { Shared.release_mutex(move log) }
+
+/// Makes each read of the shelf below take this long.
+pub layer Shelf.SlowToRead(ms: i64): Shelf needs { Shelf, std.tasks.Tasks } {
+    fn read(key: str) -> Option<str> fails { ShelfFailed } {
+        std.tasks.sleep(std.time.millis(ms)) ?? ()
+        Shelf.read(key)?
+    }
+    fn write(key: str, value: str) -> () fails { ShelfFailed } { Shelf.write(key, value)? }
+    fn erase(key: str) -> () fails { ShelfFailed } { Shelf.erase(key)? }
+}

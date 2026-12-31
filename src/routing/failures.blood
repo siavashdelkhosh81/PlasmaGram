@@ -1,0 +1,54 @@
+namespace plasmagram
+
+/// A handler failed. Holds what it failed with and the event it was working on.
+pub struct HandlerFailure<X> {
+    pub error: X
+    pub event: Event
+}
+
+/// How much of an error's text is shown.
+priv const SHOWN_CHARS: u64 = 50
+
+/// Says what went wrong in one line. Long errors are cut.
+impl<X: std.Show> std.Show for HandlerFailure<X> {
+    fn show(x: Self, mut s: str) {
+        let text = "${x.error}"
+        s.push("handler failed: ")
+        s.push(text[0..end_of_chars(text, SHOWN_CHARS)])
+    }
+}
+
+/// Where the first `count` characters of the text end.
+priv fn end_of_chars(text: str, count: u64) -> u64 {
+    let end: u64 = 0
+    for _ in 0..count {
+        if end == text.len() { break }
+        end += std.text.decode_char(text, end).len
+    }
+    end
+}
+
+/// Runs routes whose failures stay inside. The event stops here after a failure, unless
+/// `on_failure` calls `pass`.
+pub fn Flow.guard<X: std.Show>(
+    mut flow: Flow,
+    on_failure: (mut Flow, HandlerFailure<X>) -> () fails E,
+    routes: (mut Flow) -> Result<(), X>,
+) fails E {
+    if !flow.taken {
+        // A failing handler never closes, so the state around the routes is kept here.
+        let outer_passed = flow.passed
+        flow.passed = false
+        match move routes(mut flow) {
+            .Ok(_) => (),
+            .Err(error) => {
+                flow.passed = false
+                let failure = HandlerFailure { error, event: flow.event.clone() }
+                on_failure(mut flow, failure)?
+                flow.taken = !flow.passed
+            }
+        }
+        flow.passed = outer_passed
+    }
+    flow.tried = true
+}

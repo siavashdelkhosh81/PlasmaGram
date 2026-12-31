@@ -1,0 +1,5 @@
+namespace plasmagram
+
+/// A color or an icon was added before the row had any button.
+@derive(Copy, Eq, Show)
+pub struct NoButtonYet {}

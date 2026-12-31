@@ -1,0 +1,682 @@
+namespace plasmagram
+
+/// This object represents a portion of the price for goods or services.
+@derive(std.Json, Eq, Show)
+pub struct LabeledPrice {
+    /// Portion label
+    pub label: str = ""
+    /// Price of the product in the smallest units of the currency (integer, not float/double).
+    pub amount: i64 = 0
+}
+
+/// This object contains basic information about an invoice.
+@derive(std.Json, Eq, Show)
+pub struct Invoice {
+    /// Product name
+    pub title: str = ""
+    /// Product description
+    pub description: str = ""
+    /// Unique bot deep-linking parameter that can be used to generate this invoice
+    pub start_parameter: str = ""
+    /// Three-letter ISO 4217 currency code, or “XTR” for payments in Telegram Stars
+    pub currency: str = ""
+    /// Total price in the smallest units of the currency (integer, not float/double).
+    pub total_amount: i64 = 0
+}
+
+/// This object represents a shipping address.
+@derive(std.Json, Eq, Show)
+pub struct ShippingAddress {
+    /// Two-letter ISO 3166-1 alpha-2 country code
+    pub country_code: str = ""
+    /// State, if applicable
+    pub state: str = ""
+    /// City
+    pub city: str = ""
+    /// First line for the address
+    pub street_line1: str = ""
+    /// Second line for the address
+    pub street_line2: str = ""
+    /// Address post code
+    pub post_code: str = ""
+}
+
+/// This object represents information about an order.
+@derive(std.Json, Eq, Show)
+pub struct OrderInfo {
+    /// User name
+    @std.Json(omit_empty) pub name: Option<str> = .None
+    /// User's phone number
+    @std.Json(omit_empty) pub phone_number: Option<str> = .None
+    /// User email
+    @std.Json(omit_empty) pub email: Option<str> = .None
+    /// User shipping address
+    @std.Json(omit_empty) pub shipping_address: Option<ShippingAddress> = .None
+}
+
+/// This object represents one shipping option.
+@derive(std.Json, Eq, Show)
+pub struct ShippingOption {
+    /// Shipping option identifier
+    pub id: str = ""
+    /// Option title
+    pub title: str = ""
+    /// List of price portions
+    pub prices: Vec<LabeledPrice> = Vec.new<LabeledPrice>()
+}
+
+/// This object contains basic information about a successful payment.
+@derive(std.Json, Eq, Show)
+pub struct SuccessfulPayment {
+    /// Three-letter ISO 4217 currency code, or “XTR” for payments in Telegram Stars
+    pub currency: str = ""
+    /// Total price in the smallest units of the currency (integer, not float/double).
+    pub total_amount: i64 = 0
+    /// Bot specified invoice payload
+    pub invoice_payload: str = ""
+    /// Expiration date of the subscription, in Unix time; for recurring payments only
+    @std.Json(omit_empty) pub subscription_expiration_date: Option<i64> = .None
+    /// True, if the payment is a recurring payment for a subscription
+    @std.Json(omit_empty) pub is_recurring: Option<bool> = .None
+    /// True, if the payment is the first payment for a subscription
+    @std.Json(omit_empty) pub is_first_recurring: Option<bool> = .None
+    /// Identifier of the shipping option chosen by the user
+    @std.Json(omit_empty) pub shipping_option_id: Option<str> = .None
+    /// Order information provided by the user
+    @std.Json(omit_empty) pub order_info: Option<OrderInfo> = .None
+    /// Telegram payment identifier
+    pub telegram_payment_charge_id: str = ""
+    /// Provider payment identifier
+    pub provider_payment_charge_id: str = ""
+}
+
+/// This object contains basic information about a refunded payment.
+@derive(std.Json, Eq, Show)
+pub struct RefundedPayment {
+    /// Three-letter ISO 4217 currency code, or “XTR” for payments in Telegram Stars.
+    pub currency: str = ""
+    /// Total refunded price in the smallest units of the currency (integer, not float/double).
+    pub total_amount: i64 = 0
+    /// Bot-specified invoice payload
+    pub invoice_payload: str = ""
+    /// Telegram payment identifier
+    pub telegram_payment_charge_id: str = ""
+    /// Provider payment identifier
+    @std.Json(omit_empty) pub provider_payment_charge_id: Option<str> = .None
+}
+
+/// This object contains information about an incoming shipping query.
+@derive(std.Json, Eq, Show)
+pub struct ShippingQuery {
+    /// Unique query identifier
+    pub id: str = ""
+    /// User who sent the query
+    pub from: User = User {}
+    /// Bot specified invoice payload
+    pub invoice_payload: str = ""
+    /// User specified shipping address
+    pub shipping_address: ShippingAddress = ShippingAddress {}
+}
+
+/// This object contains information about an incoming pre-checkout query.
+@derive(std.Json, Eq, Show)
+pub struct PreCheckoutQuery {
+    /// Unique query identifier
+    pub id: str = ""
+    /// User who sent the query
+    pub from: User = User {}
+    /// Three-letter ISO 4217 currency code, or “XTR” for payments in Telegram Stars
+    pub currency: str = ""
+    /// Total price in the smallest units of the currency (integer, not float/double).
+    pub total_amount: i64 = 0
+    /// Bot specified invoice payload
+    pub invoice_payload: str = ""
+    /// Identifier of the shipping option chosen by the user
+    @std.Json(omit_empty) pub shipping_option_id: Option<str> = .None
+    /// Order information provided by the user
+    @std.Json(omit_empty) pub order_info: Option<OrderInfo> = .None
+}
+
+/// This object describes the state of a revenue withdrawal operation.
+@derive(std.Json, Eq, Show)
+pub struct RevenueWithdrawalState {
+    /// Type of the state, always “pending”
+    pub type: str = ""
+    /// Date the withdrawal was completed in Unix time
+    @std.Json(omit_empty) pub date: Option<i64> = .None
+    /// An HTTPS URL that can be used to see transaction details
+    @std.Json(omit_empty) pub url: Option<str> = .None
+}
+
+/// Contains information about the affiliate that received a commission via this transaction.
+@derive(std.Json, Eq, Show)
+pub struct AffiliateInfo {
+    /// The bot or the user that received an affiliate commission if it was received by a bot or a
+    /// user
+    @std.Json(omit_empty) pub affiliate_user: Option<User> = .None
+    /// The chat that received an affiliate commission if it was received by a chat
+    @std.Json(omit_empty) pub affiliate_chat: Option<Chat> = .None
+    /// The number of Telegram Stars received by the affiliate for each 1000 Telegram Stars received
+    /// by the bot from referred users
+    pub commission_per_mille: i64 = 0
+    /// Integer amount of Telegram Stars received by the affiliate from the transaction, rounded to
+    /// 0; can be negative for refunds
+    pub amount: i64 = 0
+    /// The number of 1/1000000000 shares of Telegram Stars received by the affiliate; from
+    /// -999999999 to 999999999; can be negative for refunds
+    @std.Json(omit_empty) pub nanostar_amount: Option<i64> = .None
+}
+
+/// This object describes the source of a transaction, or its recipient for outgoing transactions.
+@derive(std.Json, Eq, Show)
+pub struct TransactionPartner {
+    /// Type of the transaction partner, always “user”
+    pub type: str = ""
+    /// Type of the transaction, currently one of “invoice_payment” for payments via invoices,
+    /// “paid_media_payment” for payments for paid media, “gift_purchase” for gifts sent by the bot,
+    /// “premium_purchase” for Telegram Premium subscriptions gifted by the bot,
+    /// “business_account_transfer” for direct transfers from managed business accounts
+    @std.Json(omit_empty) pub transaction_type: Option<str> = .None
+    /// Information about the user
+    @std.Json(omit_empty) pub user: Option<User> = .None
+    /// Information about the affiliate that received a commission via this transaction.
+    @std.Json(omit_empty) pub affiliate: Option<AffiliateInfo> = .None
+    /// Bot-specified invoice payload.
+    @std.Json(omit_empty) pub invoice_payload: Option<str> = .None
+    /// The duration of the paid subscription.
+    @std.Json(omit_empty) pub subscription_period: Option<i64> = .None
+    /// Information about the paid media bought by the user; for “paid_media_payment” transactions
+    /// only
+    @std.Json(omit_empty) pub paid_media: Option<Vec<PaidMedia>> = .None
+    /// Bot-specified paid media payload.
+    @std.Json(omit_empty) pub paid_media_payload: Option<str> = .None
+    /// The gift sent to the user by the bot; for “gift_purchase” transactions only
+    @std.Json(omit_empty) pub gift: Option<Gift> = .None
+    /// Number of months the gifted Telegram Premium subscription will be active for; for
+    /// “premium_purchase” transactions only
+    @std.Json(omit_empty) pub premium_subscription_duration: Option<i64> = .None
+    /// Information about the chat
+    @std.Json(omit_empty) pub chat: Option<Chat> = .None
+    /// Information about the bot that sponsored the affiliate program
+    @std.Json(omit_empty) pub sponsor_user: Option<User> = .None
+    /// The number of Telegram Stars received by the bot for each 1000 Telegram Stars received by
+    /// the affiliate program sponsor from referred users
+    @std.Json(omit_empty) pub commission_per_mille: Option<i64> = .None
+    /// State of the transaction if the transaction is outgoing
+    @std.Json(omit_empty) pub withdrawal_state: Option<RevenueWithdrawalState> = .None
+    /// The number of successful requests that exceeded regular limits and were therefore billed
+    @std.Json(omit_empty) pub request_count: Option<i64> = .None
+}
+
+/// Describes a Telegram Star transaction.
+@derive(std.Json, Eq, Show)
+pub struct StarTransaction {
+    /// Unique identifier of the transaction.
+    pub id: str = ""
+    /// Integer amount of Telegram Stars transferred by the transaction
+    pub amount: i64 = 0
+    /// The number of 1/1000000000 shares of Telegram Stars transferred by the transaction; from 0
+    /// to 999999999
+    @std.Json(omit_empty) pub nanostar_amount: Option<i64> = .None
+    /// Date the transaction was created in Unix time
+    pub date: i64 = 0
+    /// Source of an incoming transaction (e.g., a user purchasing goods or services, Fragment
+    /// refunding a failed withdrawal).
+    @std.Json(omit_empty) pub source: Option<TransactionPartner> = .None
+    /// Receiver of an outgoing transaction (e.g., a user for a purchase refund, Fragment for a
+    /// withdrawal).
+    @std.Json(omit_empty) pub receiver: Option<TransactionPartner> = .None
+}
+
+/// Contains a list of Telegram Star transactions.
+@derive(std.Json, Eq, Show)
+pub struct StarTransactions {
+    /// The list of transactions
+    pub transactions: Vec<StarTransaction> = Vec.new<StarTransaction>()
+}
+
+/// This object contains information about a paid media purchase.
+@derive(std.Json, Eq, Show)
+pub struct PaidMediaPurchased {
+    /// User who purchased the media
+    pub from: User = User {}
+    /// Bot-specified paid media payload
+    pub paid_media_payload: str = ""
+}
+
+/// This object describes the background of a gift.
+@derive(std.Json, Eq, Show, Copy)
+pub struct GiftBackground {
+    /// Center color of the background in RGB format
+    pub center_color: i64 = 0
+    /// Edge color of the background in RGB format
+    pub edge_color: i64 = 0
+    /// Text color of the background in RGB format
+    pub text_color: i64 = 0
+}
+
+/// This object represents a gift that can be sent by the bot.
+@derive(std.Json, Eq, Show)
+pub struct Gift {
+    /// Unique identifier of the gift
+    pub id: str = ""
+    /// Information about the chat that published the gift
+    @std.Json(omit_empty) pub publisher_chat: Option<Chat> = .None
+    /// The sticker that represents the gift
+    pub sticker: Sticker = Sticker {}
+    /// Background of the gift
+    @std.Json(omit_empty) pub background: Option<GiftBackground> = .None
+    /// True, if the gift can only be purchased by Telegram Premium subscribers
+    @std.Json(omit_empty) pub is_premium: Option<bool> = .None
+    /// True, if the gift can be used (after being upgraded) to customize a user's appearance
+    @std.Json(omit_empty) pub has_colors: Option<bool> = .None
+    /// The number of Telegram Stars that must be paid to send the sticker
+    pub star_count: i64 = 0
+    /// The number of Telegram Stars that must be paid to upgrade the gift to a unique one
+    @std.Json(omit_empty) pub upgrade_star_count: Option<i64> = .None
+    /// The total number of different unique gifts that can be obtained by upgrading the gift
+    @std.Json(omit_empty) pub unique_gift_variant_count: Option<i64> = .None
+    /// The total number of gifts of this type that can be sent by all users; for limited gifts only
+    @std.Json(omit_empty) pub total_count: Option<i64> = .None
+    /// The number of remaining gifts of this type that can be sent by all users; for limited gifts
+    /// only
+    @std.Json(omit_empty) pub remaining_count: Option<i64> = .None
+    /// The total number of gifts of this type that can be sent by the bot; for limited gifts only
+    @std.Json(omit_empty) pub personal_total_count: Option<i64> = .None
+    /// The number of remaining gifts of this type that can be sent by the bot; for limited gifts
+    /// only
+    @std.Json(omit_empty) pub personal_remaining_count: Option<i64> = .None
+}
+
+/// This object represent a list of gifts.
+@derive(std.Json, Eq, Show)
+pub struct Gifts {
+    /// The list of gifts
+    pub gifts: Vec<Gift> = Vec.new<Gift>()
+}
+
+/// This object describes the model of a unique gift.
+@derive(std.Json, Eq, Show)
+pub struct UniqueGiftModel {
+    /// Name of the model
+    pub name: str = ""
+    /// The sticker that represents the unique gift
+    pub sticker: Sticker = Sticker {}
+    /// The number of unique gifts that receive this model for every 1000 gift upgrades.
+    pub rarity_per_mille: i64 = 0
+    /// Rarity of the model if it is a crafted model.
+    @std.Json(omit_empty) pub rarity: Option<str> = .None
+}
+
+/// This object describes the symbol shown on the pattern of a unique gift.
+@derive(std.Json, Eq, Show)
+pub struct UniqueGiftSymbol {
+    /// Name of the symbol
+    pub name: str = ""
+    /// The sticker that represents the unique gift
+    pub sticker: Sticker = Sticker {}
+    /// The number of unique gifts that receive this model for every 1000 gifts upgraded
+    pub rarity_per_mille: i64 = 0
+}
+
+/// This object describes the colors of the backdrop of a unique gift.
+@derive(std.Json, Eq, Show, Copy)
+pub struct UniqueGiftBackdropColors {
+    /// The color in the center of the backdrop in RGB format
+    pub center_color: i64 = 0
+    /// The color on the edges of the backdrop in RGB format
+    pub edge_color: i64 = 0
+    /// The color to be applied to the symbol in RGB format
+    pub symbol_color: i64 = 0
+    /// The color for the text on the backdrop in RGB format
+    pub text_color: i64 = 0
+}
+
+/// This object describes the backdrop of a unique gift.
+@derive(std.Json, Eq, Show)
+pub struct UniqueGiftBackdrop {
+    /// Name of the backdrop
+    pub name: str = ""
+    /// Colors of the backdrop
+    pub colors: UniqueGiftBackdropColors = UniqueGiftBackdropColors {}
+    /// The number of unique gifts that receive this backdrop for every 1000 gifts upgraded
+    pub rarity_per_mille: i64 = 0
+}
+
+/// This object describes a unique gift that was upgraded from a regular gift.
+@derive(std.Json, Eq, Show)
+pub struct UniqueGift {
+    /// Identifier of the regular gift from which the gift was upgraded
+    pub gift_id: str = ""
+    /// Human-readable name of the regular gift from which this unique gift was upgraded
+    pub base_name: str = ""
+    /// Unique name of the gift.
+    pub name: str = ""
+    /// Information about the chat that published the gift
+    @std.Json(omit_empty) pub publisher_chat: Option<Chat> = .None
+    /// True, if the original regular gift was exclusively purchaseable by Telegram Premium
+    /// subscribers
+    @std.Json(omit_empty) pub is_premium: Option<bool> = .None
+    /// True, if the gift is assigned from the TON blockchain and can't be resold or transferred in
+    /// Telegram
+    @std.Json(omit_empty) pub is_from_blockchain: Option<bool> = .None
+    /// Unique number of the upgraded gift among gifts upgraded from the same regular gift
+    pub number: i64 = 0
+    /// Model of the gift
+    pub model: UniqueGiftModel = UniqueGiftModel {}
+    /// Symbol of the gift
+    pub symbol: UniqueGiftSymbol = UniqueGiftSymbol {}
+    /// Backdrop of the gift
+    pub backdrop: UniqueGiftBackdrop = UniqueGiftBackdrop {}
+    /// The color scheme that can be used by the gift's owner for the chat's name, replies to
+    /// messages and link previews
+    @std.Json(omit_empty) pub colors: Option<UniqueGiftColors> = .None
+    /// True, if the gift was used to craft another gift and isn't available anymore
+    @std.Json(omit_empty) pub is_burned: Option<bool> = .None
+}
+
+/// This object contains information about the color scheme for a user's name, message replies and
+/// link previews based on a unique gift.
+@derive(std.Json, Eq, Show)
+pub struct UniqueGiftColors {
+    /// Custom emoji identifier of the unique gift's model
+    pub model_custom_emoji_id: str = ""
+    /// Custom emoji identifier of the unique gift's symbol
+    pub symbol_custom_emoji_id: str = ""
+    /// Main color used in light themes; RGB format
+    pub light_theme_main_color: i64 = 0
+    /// List of 1-3 additional colors used in light themes; RGB format
+    pub light_theme_other_colors: Vec<i64> = Vec.new<i64>()
+    /// Main color used in dark themes; RGB format
+    pub dark_theme_main_color: i64 = 0
+    /// List of 1-3 additional colors used in dark themes; RGB format
+    pub dark_theme_other_colors: Vec<i64> = Vec.new<i64>()
+}
+
+/// Describes a service message about a regular gift that was sent or received.
+@derive(std.Json, Eq, Show)
+pub struct GiftInfo {
+    /// Information about the gift
+    pub gift: Gift = Gift {}
+    /// Unique identifier of the received gift for the bot; only present for gifts received on
+    /// behalf of business accounts
+    @std.Json(omit_empty) pub owned_gift_id: Option<str> = .None
+    /// Number of Telegram Stars that can be claimed by the receiver by converting the gift; omitted
+    /// if conversion to Telegram Stars is impossible
+    @std.Json(omit_empty) pub convert_star_count: Option<i64> = .None
+    /// Number of Telegram Stars that were prepaid by the sender for the ability to upgrade the gift
+    @std.Json(omit_empty) pub prepaid_upgrade_star_count: Option<i64> = .None
+    /// True, if the gift can be upgraded to a unique gift
+    @std.Json(omit_empty) pub can_be_upgraded: Option<bool> = .None
+    /// True, if the gift's upgrade was purchased after the gift was sent
+    @std.Json(omit_empty) pub is_upgrade_separate: Option<bool> = .None
+    /// Unique number reserved for this gift when upgraded.
+    @std.Json(omit_empty) pub unique_gift_number: Option<i64> = .None
+    /// Text of the message that was added to the gift
+    @std.Json(omit_empty) pub text: Option<str> = .None
+    /// Special entities that appear in the text
+    @std.Json(omit_empty) pub entities: Option<Vec<MessageEntity>> = .None
+    /// True, if the sender and gift text are shown only to the gift receiver; otherwise, everyone
+    /// will be able to see them
+    @std.Json(omit_empty) pub is_private: Option<bool> = .None
+}
+
+/// Describes a service message about a unique gift that was sent or received.
+@derive(std.Json, Eq, Show)
+pub struct UniqueGiftInfo {
+    /// Information about the gift
+    pub gift: UniqueGift = UniqueGift {}
+    /// Origin of the gift.
+    pub origin: str = ""
+    /// Text of the message that was added to the gift
+    @std.Json(omit_empty) pub text: Option<str> = .None
+    /// Special entities that appear in the text
+    @std.Json(omit_empty) pub entities: Option<Vec<MessageEntity>> = .None
+    /// Unique identifier of the received gift for the bot; only present for gifts received on
+    /// behalf of business accounts
+    @std.Json(omit_empty) pub owned_gift_id: Option<str> = .None
+    /// Number of Telegram Stars that must be paid to transfer the gift; omitted if the bot cannot
+    /// transfer the gift
+    @std.Json(omit_empty) pub transfer_star_count: Option<i64> = .None
+    /// For gifts bought from other users, the currency in which the payment for the gift was done.
+    @std.Json(omit_empty) pub last_resale_currency: Option<str> = .None
+    /// For gifts bought from other users, the price paid for the gift in either Telegram Stars or
+    /// nanograms
+    @std.Json(omit_empty) pub last_resale_amount: Option<i64> = .None
+    /// Point in time (Unix timestamp) when the gift can be transferred.
+    @std.Json(omit_empty) pub next_transfer_date: Option<i64> = .None
+    /// True, if the sender and gift text are shown only to the gift receiver; otherwise, everyone
+    /// will be able to see them
+    @std.Json(omit_empty) pub is_private: Option<bool> = .None
+}
+
+/// Describes a service message about a change in the price of paid messages within a chat.
+@derive(std.Json, Eq, Show, Copy)
+pub struct PaidMessagePriceChanged {
+    /// The new number of Telegram Stars that must be paid by non-administrator users of the
+    /// supergroup chat for each sent message
+    pub paid_message_star_count: i64 = 0
+}
+
+/// Describes an amount of Telegram Stars.
+@derive(std.Json, Eq, Show, Copy)
+pub struct StarAmount {
+    /// Integer amount of Telegram Stars, rounded to 0; can be negative
+    pub amount: i64 = 0
+    /// The number of 1/1000000000 shares of Telegram Stars; from -999999999 to 999999999; can be
+    /// negative if and only if amount is non-positive
+    @std.Json(omit_empty) pub nanostar_amount: Option<i64> = .None
+}
+
+/// This object describes a gift received and owned by a user or a chat.
+@derive(std.Json, Eq, Show)
+pub struct OwnedGift {
+    /// Type of the gift, always “regular”
+    pub type: str = ""
+    /// Information about the regular gift
+    pub gift: std.json.Value = std.json.Value.Null
+    /// Unique identifier of the gift for the bot; for gifts received on behalf of business accounts
+    /// only
+    @std.Json(omit_empty) pub owned_gift_id: Option<str> = .None
+    /// Sender of the gift if it is a known user
+    @std.Json(omit_empty) pub sender_user: Option<User> = .None
+    /// Date the gift was sent in Unix time
+    pub send_date: i64 = 0
+    /// Unique number reserved for this gift when upgraded.
+    @std.Json(omit_empty) pub unique_gift_number: Option<i64> = .None
+    /// Text of the message that was added to the gift
+    @std.Json(omit_empty) pub text: Option<str> = .None
+    /// Special entities that appear in the text
+    @std.Json(omit_empty) pub entities: Option<Vec<MessageEntity>> = .None
+    /// True, if the sender and gift text are shown only to the gift receiver; otherwise, everyone
+    /// will be able to see them
+    @std.Json(omit_empty) pub is_private: Option<bool> = .None
+    /// True, if the gift is displayed on the account's profile page; for gifts received on behalf
+    /// of business accounts only
+    @std.Json(omit_empty) pub is_saved: Option<bool> = .None
+    /// True, if the gift can be upgraded to a unique gift; for gifts received on behalf of business
+    /// accounts only
+    @std.Json(omit_empty) pub can_be_upgraded: Option<bool> = .None
+    /// True, if the gift's upgrade was purchased after the gift was sent
+    @std.Json(omit_empty) pub is_upgrade_separate: Option<bool> = .None
+    /// True, if the gift was refunded and isn't available anymore
+    @std.Json(omit_empty) pub was_refunded: Option<bool> = .None
+    /// Number of Telegram Stars that can be claimed by the receiver instead of the gift; omitted if
+    /// the gift cannot be converted to Telegram Stars
+    @std.Json(omit_empty) pub convert_star_count: Option<i64> = .None
+    /// Number of Telegram Stars that were paid by the sender for the ability to upgrade the gift
+    @std.Json(omit_empty) pub prepaid_upgrade_star_count: Option<i64> = .None
+    /// True, if the gift can be transferred to another owner; for gifts received on behalf of
+    /// business accounts only
+    @std.Json(omit_empty) pub can_be_transferred: Option<bool> = .None
+    /// Number of Telegram Stars that must be paid to transfer the gift; omitted if the bot cannot
+    /// transfer the gift
+    @std.Json(omit_empty) pub transfer_star_count: Option<i64> = .None
+    /// Point in time (Unix timestamp) when the gift can be transferred.
+    @std.Json(omit_empty) pub next_transfer_date: Option<i64> = .None
+}
+
+/// Contains the list of gifts received and owned by a user or a chat.
+@derive(std.Json, Eq, Show)
+pub struct OwnedGifts {
+    /// The total number of gifts owned by the user or the chat
+    pub total_count: i64 = 0
+    /// The list of gifts
+    pub gifts: Vec<OwnedGift> = Vec.new<OwnedGift>()
+    /// Offset for the next request.
+    @std.Json(omit_empty) pub next_offset: Option<str> = .None
+}
+
+/// This object describes the access settings of a bot.
+@derive(std.Json, Eq, Show)
+pub struct BotAccessSettings {
+    /// True, if only selected users can access the bot.
+    pub is_access_restricted: bool = false
+    /// The list of other users who have access to the bot if the access is restricted
+    @std.Json(omit_empty) pub added_users: Option<Vec<User>> = .None
+}
+
+/// Describes the price of a suggested post.
+@derive(std.Json, Eq, Show)
+pub struct SuggestedPostPrice {
+    /// Currency in which the post will be paid.
+    pub currency: str = ""
+    /// The amount of the currency that will be paid for the post in the smallest units of the
+    /// currency, i.e.
+    pub amount: i64 = 0
+}
+
+/// Contains information about a suggested post.
+@derive(std.Json, Eq, Show)
+pub struct SuggestedPostInfo {
+    /// State of the suggested post.
+    pub state: str = ""
+    /// Proposed price of the post.
+    @std.Json(omit_empty) pub price: Option<SuggestedPostPrice> = .None
+    /// Proposed send date of the post.
+    @std.Json(omit_empty) pub send_date: Option<i64> = .None
+}
+
+/// Describes a service message about the approval of a suggested post.
+@derive(std.Json, Eq, Show)
+pub struct SuggestedPostApproved {
+    /// Message containing the suggested post.
+    @std.Json(omit_empty) pub suggested_post_message: Option<Nested<Message>> = .None
+    /// Amount paid for the post
+    @std.Json(omit_empty) pub price: Option<SuggestedPostPrice> = .None
+    /// Date when the post will be published
+    pub send_date: i64 = 0
+}
+
+/// Describes a service message about the failed approval of a suggested post.
+@derive(std.Json, Eq, Show)
+pub struct SuggestedPostApprovalFailed {
+    /// Message containing the suggested post whose approval has failed.
+    @std.Json(omit_empty) pub suggested_post_message: Option<Nested<Message>> = .None
+    /// Expected price of the post
+    pub price: SuggestedPostPrice = SuggestedPostPrice {}
+}
+
+/// Describes a service message about the rejection of a suggested post.
+@derive(std.Json, Eq, Show)
+pub struct SuggestedPostDeclined {
+    /// Message containing the suggested post.
+    @std.Json(omit_empty) pub suggested_post_message: Option<Nested<Message>> = .None
+    /// Comment with which the post was declined
+    @std.Json(omit_empty) pub comment: Option<str> = .None
+}
+
+/// Describes a service message about a successful payment for a suggested post.
+@derive(std.Json, Eq, Show)
+pub struct SuggestedPostPaid {
+    /// Message containing the suggested post.
+    @std.Json(omit_empty) pub suggested_post_message: Option<Nested<Message>> = .None
+    /// Currency in which the payment was made.
+    pub currency: str = ""
+    /// The amount of the currency that was received by the channel in nanograms; for payments in
+    /// TON grams only
+    @std.Json(omit_empty) pub amount: Option<i64> = .None
+    /// The amount of Telegram Stars that was received by the channel; for payments in Telegram
+    /// Stars only
+    @std.Json(omit_empty) pub star_amount: Option<StarAmount> = .None
+}
+
+/// Describes a service message about a payment refund for a suggested post.
+@derive(std.Json, Eq, Show)
+pub struct SuggestedPostRefunded {
+    /// Message containing the suggested post.
+    @std.Json(omit_empty) pub suggested_post_message: Option<Nested<Message>> = .None
+    /// Reason for the refund.
+    pub reason: str = ""
+}
+
+/// Describes a service message about the sender of the message using a link of the other user,
+/// which allows sending messages to the user without paying Telegram Stars.
+@derive(std.Json, Eq, Show, Copy)
+pub struct PaidMessagesWaived {}
+
+/// Describes a service message about a transfer with a TON wallet.
+@derive(std.Json, Eq, Show)
+pub struct TonWalletTransfer {
+    /// Unique identifier of the transaction; may be empty if the transfer hasn't been sent yet
+    pub transaction_id: str = ""
+    /// Address of the transfer peer in the TON blockchain
+    pub peer_address: str = ""
+    /// The amount of transferred cryptocurrency, in the smallest units of the cryptocurrency, as a
+    /// decimal number; negative for outgoing transfers
+    pub amount: str = ""
+    /// Comment added to the transfer; omitted if the comment is encrypted
+    @std.Json(omit_empty) pub comment: Option<str> = .None
+}
+
+/// This object represents an NFT in the TON blockchain.
+@derive(std.Json, Eq, Show)
+pub struct TonNft {
+    /// Address of the NFT
+    pub address: str = ""
+    /// Address of the collection to which the NFT belongs; omitted if unknown
+    @std.Json(omit_empty) pub collection_address: Option<str> = .None
+    /// Index of the NFT among all NFTs from the collection as a decimal number
+    pub index: str = ""
+    /// Name of the NFT
+    pub name: str = ""
+    /// Description of the NFT
+    pub description: str = ""
+    /// Attributes of the NFT
+    @std.Json(omit_empty) pub attributes: Option<Vec<TonNftAttribute>> = .None
+    /// The unique gift corresponding to the NFT
+    @std.Json(omit_empty) pub gift: Option<UniqueGift> = .None
+}
+
+/// This object represents an attribute of an NFT in the TON blockchain.
+@derive(std.Json, Eq, Show)
+pub struct TonNftAttribute {
+    /// Trait type of the attribute
+    pub trait_type: str = ""
+    /// Value of the attribute
+    pub value: str = ""
+}
+
+/// This object describes a sticker on a TON wallet card.
+@derive(std.Json, Eq, Show)
+pub struct TonWalletCardSticker {
+    /// Position of the sticker on the card
+    pub position: AreaPosition = AreaPosition {}
+    /// The NFT shown as the sticker
+    pub nft: TonNft = TonNft {}
+}
+
+/// This object describes a TON wallet card, which is shown on the profile page of a user to
+/// everyone.
+@derive(std.Json, Eq, Show)
+pub struct TonWalletCard {
+    /// Address of the wallet
+    pub address: str = ""
+    /// Balance of the wallet, in the smallest units of the cryptocurrency, as a decimal number
+    pub amount: str = ""
+    /// Stickers placed on the card
+    pub stickers: Vec<TonWalletCardSticker> = Vec.new<TonWalletCardSticker>()
+    /// Address of the NFT of one of the stickers, whose colors must be used for the card
+    /// background; omitted if the default background must be used
+    @std.Json(omit_empty) pub background_nft_address: Option<str> = .None
+}

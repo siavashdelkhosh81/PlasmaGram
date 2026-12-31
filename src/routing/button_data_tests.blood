@@ -1,0 +1,32 @@
+namespace plasmagram
+
+test "button_data puts the name and the values together" {
+    assert button_data("menu", [])? == "menu"
+    assert button_data("buy", ["42", "", "red"])? == "buy:42::red"
+}
+
+test "button_data refuses what does not fit" {
+    assert (try button_data("", [])) == .Err(.BadPart(""))
+    assert (try button_data("a:b", [])) == .Err(.BadPart("a:b"))
+    assert (try button_data("a", ["1:2"])) == .Err(.BadPart("1:2"))
+    assert button_data("a", ["b".repeat(62)])?.len() == 64
+    // "ü" has two bytes.
+    assert (try button_data("a", ["ü".repeat(32)])) == .Err(.TooLong(66))
+}
+
+test "on_data takes the button with this name and this many values" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(button_event("buy:42:red")) { mut flow =>
+        flow.on_data("bu", 2) { _, _ => calls.push("wrong name") }
+        flow.on_data("buy", 1) { _, _ => calls.push("wrong count") }
+        flow.on_data("buy", 2) { _, hit => calls.push("${hit.values[0]} ${hit.values[1]}") }
+        flow.on_data("buy", 2) { _, _ => calls.push("too late") }
+    }
+    assert calls == ["42 red"]
+}
+
+test "on_data leaves other events alone" {
+    for event in [text_event("buy"), game_event("buy"), button_event("")] {
+        assert !Flow.run(event.clone()) { mut flow => flow.on_data("buy", 0) { _, _ => () } }
+    }
+}

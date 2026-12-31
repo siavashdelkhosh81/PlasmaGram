@@ -1,0 +1,57 @@
+namespace plasmagram
+
+/// A marked part of a message, such as a link or a command, with its text.
+@derive(Eq, Show)
+pub struct MarkedText {
+    pub entity: MessageEntity
+    pub text: str
+}
+
+/// The marked parts of the text or caption. Give no types to get all of them.
+pub fn Event.marked_texts(event: Event, types: [str]) -> Vec<MarkedText> {
+    let marked: Vec<MarkedText> = []
+    let .Some(message) = event.any_message() else { return marked }
+    let .Some(text) = either(message.text.clone(), message.caption.clone()) else { return marked }
+    let .Some(entities) = either(message.entities.clone(), message.caption_entities.clone()) else {
+        return marked
+    }
+    let wanted = types.to_vec()
+    for entity in entities {
+        if wanted.is_empty() || wanted.contains(entity.type) {
+            let part = utf16_part(text, entity.offset, entity.offset + entity.length)
+            marked.push(MarkedText { entity: entity.clone(), text: part })
+        }
+    }
+    marked
+}
+
+priv fn either<T>(move first: Option<T>, move second: Option<T>) -> Option<T> {
+    if first.is_some() { first } else { second }
+}
+
+// Telegram counts offsets in UTF-16 units, and Blood counts them in bytes.
+
+/// The part of a text between two Telegram offsets.
+priv fn utf16_part(text: str, from: i64, to: i64) -> str {
+    let start = byte_offset(text, from)
+    let end = byte_offset(text, to)
+    text[start..if end > start { end } else { start }].clone()
+}
+
+/// The part of a text after a Telegram offset.
+priv fn utf16_rest(text: str, from: i64) -> str {
+    text[byte_offset(text, from)..text.len()].clone()
+}
+
+/// The byte where this many UTF-16 units end, or the end of the text.
+priv fn byte_offset(text: str, units: i64) -> u64 {
+    let at: u64 = 0
+    let seen: i64 = 0
+    while at < text.len() && seen < units {
+        let size = std.text.decode_char(text, at).len
+        // Characters of four bytes are the ones that take two units.
+        seen += if size == 4 { 2 } else { 1 }
+        at += size
+    }
+    at
+}

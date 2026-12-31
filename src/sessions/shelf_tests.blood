@@ -1,0 +1,41 @@
+namespace plasmagram
+
+test "a shelf in memory reads, writes and erases" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Shelf.InMemory(InMemoryOptions {}) } {
+        assert Shelf.read("k")? == .None
+        Shelf.write("k", "42")?
+        assert Shelf.read("k")? == .Some("42")
+        Shelf.erase("k")?
+        assert Shelf.read("k")? == .None
+    }
+}
+
+test "a shelf in memory lists its values" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Shelf.InMemory(InMemoryOptions {}) } {
+        Shelf.write("k0", "42")?
+        Shelf.write("k1", "43")?
+        Shelf.write("k2", "44")?
+        assert ShelfContents.values() == ["42", "43", "44"]
+    }
+}
+
+test "a shelf in memory forgets old values" {
+    let options = InMemoryOptions { lifetime: .Some(std.time.millis(50)) }
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Shelf.InMemory(options) } {
+        Shelf.write("k", "42")?
+        assert Shelf.read("k")? == .Some("42")
+        std.tasks.sleep(std.time.millis(100)) ?? ()
+        assert Shelf.read("k")? == .None
+        Shelf.write("k", "42")?
+        assert Shelf.read("k")? == .Some("42")
+    }
+}
+
+test "a value written again keeps its place on the shelf" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Shelf.InMemory(InMemoryOptions {}) } {
+        Shelf.write("k0", "42")?
+        Shelf.write("k1", "43")?
+        Shelf.write("k0", "44")?
+        assert ShelfContents.values() == ["44", "43"]
+    }
+}

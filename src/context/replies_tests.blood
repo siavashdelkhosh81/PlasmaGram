@@ -1,0 +1,83 @@
+namespace plasmagram
+
+test "say answers in the same chat" {
+    let message = Message { message_id: 3, chat: Chat { id: 7 } }
+    provide { std.tasks.Tasks.Deterministic, Telegram.Fake } {
+        Script.add("sendMessage", .Answer(sent_message_json(1)))
+        let _ = message.say("hi")?
+        assert_only_call(r#"{"chat_id":7,"text":"hi"}"#)?
+    }
+}
+
+test "reply points at the message" {
+    let message = Message { message_id: 3, chat: Chat { id: 7 } }
+    let expected = r#"{
+        "chat_id":7,"text":"hi",
+        "reply_parameters":{"message_id":3,"allow_sending_without_reply":true}
+    }"#
+    provide { std.tasks.Tasks.Deterministic, Telegram.Fake } {
+        Script.add("sendMessage", .Answer(sent_message_json(1)))
+        let _ = message.reply("hi")?
+        assert_only_call(expected)?
+    }
+}
+
+test "say stays in the topic and in the business account" {
+    let message = Message {
+        chat: Chat { id: 7 },
+        message_thread_id: .Some(5),
+        is_topic_message: .Some(true),
+        business_connection_id: .Some("b"),
+        direct_messages_topic: .Some(DirectMessagesTopic { topic_id: 9 }),
+    }
+    let expected = r#"{
+        "chat_id":7,"text":"hi","message_thread_id":5,
+        "business_connection_id":"b","direct_messages_topic_id":9
+    }"#
+    provide { std.tasks.Tasks.Deterministic, Telegram.Fake } {
+        Script.add("sendMessage", .Answer(sent_message_json(1)))
+        let _ = message.say("hi")?
+        assert_only_call(expected)?
+    }
+}
+
+test "a thread outside of topics is left out" {
+    let message = Message { chat: Chat { id: 7 }, message_thread_id: .Some(5) }
+    provide { std.tasks.Tasks.Deterministic, Telegram.Fake } {
+        Script.add("sendMessage", .Answer(sent_message_json(1)))
+        let _ = message.say("hi")?
+        assert_only_call(r#"{"chat_id":7,"text":"hi"}"#)?
+    }
+}
+
+test "options that are set win" {
+    let message = Message {
+        message_id: 3,
+        chat: Chat { id: 7 },
+        message_thread_id: .Some(5),
+        is_topic_message: .Some(true),
+    }
+    let expected = r#"{
+        "chat_id":7,"text":"hi","message_thread_id":6,"parse_mode":"HTML",
+        "reply_parameters":{"message_id":1}
+    }"#
+    provide { std.tasks.Tasks.Deterministic, Telegram.Fake } {
+        Script.add("sendMessage", .Answer(sent_message_json(1)))
+        let _ = message.reply_with(
+            "hi",
+            SendMessageOptions {
+                message_thread_id: .Some(6),
+                parse_mode: .Some("HTML"),
+                reply_parameters: .Some(ReplyParameters { message_id: .Some(1) }),
+            },
+        )?
+        assert_only_call(expected)?
+    }
+}
+
+/// Checks the parameters of the one call that was made.
+priv fn assert_only_call(expected: str) needs { Script } fails { std.json.Bad } {
+    let calls = Script.calls()
+    assert calls.len() == 1
+    assert_json_equal(calls[0].payload.to_json_text(), expected)?
+}

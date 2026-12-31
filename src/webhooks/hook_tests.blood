@@ -1,0 +1,318 @@
+namespace plasmagram
+
+/// Calls `Hook.receive` and keeps the answers it gave.
+priv fn receive(
+    options: HookOptions,
+    request: HookRequest,
+    answers: Shared<std.sync.Mutex<Vec<str>>>,
+    routes: (mut Flow) -> Result<(), Broken>,
+) -> Result<(), HookFailed<Broken>> needs { Robot, Telegram, std.tasks.Tasks } {
+    Hook.receive<Broken>(options, request, { answer => note(answers, "${answer.status} ${answer.body}") }, routes)
+}
+
+priv fn note(list: Shared<std.sync.Mutex<Vec<str>>>, text: str) {
+    list.with_mutex { mut list => list.push(text.clone()) }
+}
+
+priv fn hook_request(id: i64) -> HookRequest { HookRequest { body: std.json.encode(text_update(id)) } }
+
+priv fn ready() -> RobotOptions { RobotOptions { account: .Some(test_account()) } }
+
+test "a body that is not JSON is turned away" {
+    let answers: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(ready()) } {
+        let result = receive(HookOptions {}, HookRequest { body: "{" }, answers) { _ =>
+            note(answers, "handled")
+            .Ok(())
+        }
+        assert result is .Err(.BadBody { .. })
+    }
+    assert drain(move answers) == ["400 "]
+}
+
+test "an update that cannot be read is skipped, so that Telegram does not send it again" {
+    let answers: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(ready()) } {
+        let request = HookRequest { body: r#"{"update_id":2,"message":{"date":"soon"}}"# }
+        let result = receive(HookOptions {}, request, answers) { _ =>
+            note(answers, "handled")
+            .Ok(())
+        }
+        assert result is .Err(.Skipped { .. })
+    }
+    assert drain(move answers) == ["200 "]
+}
+
+test "a hook with a secret turns away every request without that exact secret" {
+    let answers: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    let update = std.json.encode(text_update(1))
+    provide { Lab, Robot.Live(ready()) } {
+        let cases: Vec<(str, Option<str>)> = [
+            ("right", .None),
+            ("right", .Some("")),
+            ("right", .Some("righ")),
+            ("right", .Some("rightt")),
+            ("right", .Some("Right")),
+            // A secret read from a missing setting must not let everyone in.
+            ("", .None),
+            ("", .Some("")),
+        ]
+        for (secret, given) in cases {
+            let request = HookRequest { body: update.clone(), secret: given.clone() }
+            let result = receive(HookOptions { secret: .Some(secret.clone()) }, request, answers) { _ =>
+                note(answers, "handled")
+                .Ok(())
+            }
+            assert result is .Err(.WrongSecret)
+        }
+        let request = HookRequest { body: update.clone(), secret: .Some("right") }
+        assert receive(HookOptions { secret: .Some("right") }, request, answers) { _ => .Ok(()) }.is_ok()
+    }
+    assert drain(move answers) == ["401 ", "401 ", "401 ", "401 ", "401 ", "401 ", "401 ", "200 "]
+}
+
+test "a hook is refused while the robot is listening" {
+    let answers: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(ready()) } {
+        Script.add("getUpdates", .Hang)
+        scope {
+            let listening = fork { listen_quietly()? }
+            std.tasks.sleep(std.time.millis(10)) ?? ()
+            let result = receive(HookOptions {}, hook_request(1), answers) { _ => .Ok(()) }
+            assert result is .Err(.Listening)
+            Robot.halt()
+            assert std.tasks.Task.join(move listening).is_ok()
+        }
+    }
+    assert drain(move answers) == ["500 "]
+}
+
+test "listen is refused after a hook took an update" {
+    let answers: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(ready()) } {
+        assert receive(HookOptions {}, hook_request(1), answers) { _ => .Ok(()) }.is_ok()
+        assert (try listen_quietly()) is .Err(.HookInUse)
+        assert call_count("getUpdates") == 0
+    }
+    assert drain(move answers) == ["200 "]
+}
+
+test "a request with the wrong secret is turned away" {
+    let answers: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(ready()) } {
+        let options = HookOptions { secret: .Some("correct-token") }
+        let request = HookRequest { secret: .Some("wrong-token"), ..hook_request(1) }
+        let result = receive(options, request, answers) { _ =>
+            note(answers, "handled")
+            .Ok(())
+        }
+        assert result is .Err(.WrongSecret)
+        assert receive(options, hook_request(1), answers) { _ => .Ok(()) } is .Err(.WrongSecret)
+    }
+    assert drain(move answers) == ["401 ", "401 "]
+}
+
+test "a request with the right secret is handled" {
+    provide { Lab, Robot.Live(ready()) } {
+        let options = HookOptions { secret: .Some("correct-token") }
+        let request = HookRequest { secret: .Some("correct-token"), ..hook_request(1) }
+        assert is_handled(options, request)
+    }
+}
+
+test "a hook without a secret takes every request" {
+    provide { Lab, Robot.Live(ready()) } { assert is_handled(HookOptions {}, hook_request(1)) }
+}
+
+test "the first request makes the robot ready" {
+    let answers: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(RobotOptions {}) } {
+        Script.add("getMe", .Answer(std.json.encode(test_account())))
+        assert receive(HookOptions {}, hook_request(1), answers) { _ => .Ok(()) }.is_ok()
+        assert Robot.is_ready()
+        assert call_count("getMe") == 1
+    }
+    assert drain(move answers) == ["200 "]
+}
+
+test "later requests do not ask for the account again" {
+    let answers: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(RobotOptions {}) } {
+        Script.add("getMe", .Answer(std.json.encode(test_account())))
+        for id in 1i64..4 {
+            assert receive(HookOptions {}, hook_request(id), answers) { _ => .Ok(()) }.is_ok()
+        }
+        assert call_count("getMe") == 1
+    }
+    assert drain(move answers) == ["200 ", "200 ", "200 "]
+}
+
+test "a request is handled" {
+    let answers: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    let texts: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(ready()) } {
+        let result = receive(HookOptions {}, hook_request(1), answers) { mut flow =>
+            flow.on_text(Pattern.exact("test")) { _, hit => note(texts, hit.found.text) }
+            .Ok(())
+        }
+        assert result.is_ok()
+    }
+    assert drain(move answers) == ["200 "]
+    assert drain(move texts) == ["test"]
+}
+
+test "a slow handler is stopped when the hook has to fail" {
+    let answers: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(ready()) } {
+        let options = HookOptions { patience: std.time.millis(50), on_timeout: .Fail }
+        let result = receive(options, hook_request(1), answers) { _ => work_for(200) }
+        let .Err(e) = result else { return assert false }
+        assert "$e" == "Request timed out after 50 ms"
+        assert std.sys.Clock.now() == 50_000_000
+    }
+    assert drain(move answers) == ["500 "]
+}
+
+test "a slow handler can run code of your own" {
+    let steps: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(ready()) } {
+        let result = Hook.receive_with<Broken>(
+            HookOptions { patience: std.time.millis(50) },
+            hook_request(1),
+            { answer => note(steps, "answer ${answer.status}") },
+            { => note(steps, "timeout at ${std.sys.Clock.now()}") },
+            { _ =>
+                let result = work_for(200)
+                note(steps, "done")
+                result
+            },
+        )
+        assert result.is_ok()
+    }
+    assert drain(move steps) == ["timeout at 50000000", "answer 200", "done"]
+}
+
+test "a call can go out with the answer" {
+    let answers: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(ready()) } {
+        let result = receive(HookOptions {}, hook_request(1), answers, answer_with_a_call)
+        assert result.is_ok()
+        assert Script.calls() == []
+    }
+    let answers = drain(move answers)
+    assert answers.len() == 1
+    assert_json_equal(
+        answers[0].strip_prefix("200 ")?,
+        r#"{"method":"sendMessage","chat_id":1,"text":"hi"}"#,
+    )?
+}
+
+priv fn answer_with_a_call(mut flow: Flow) -> Result<(), Broken> needs { Robot, Telegram } {
+    let call = Payload.Object([("chat_id", .Int(1)), ("text", .Text("hi"))])
+    match try flow.call_in_answer("sendMessage", move call) {
+        .Ok(_) => .Ok(()),
+        .Err(e) => .Err(Broken { reason: "$e" }),
+    }
+}
+
+test "the answer is empty without a call" {
+    let answers: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(ready()) } {
+        assert receive(HookOptions {}, hook_request(1), answers) { _ => .Ok(()) }.is_ok()
+    }
+    assert drain(move answers) == ["200 "]
+}
+
+test "a call that misses the answer is sent on its own" {
+    let answers: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(ready()) } {
+        Script.add("sendMessage", .Answer("{}"))
+        let options = HookOptions { patience: std.time.millis(50), on_timeout: .Return }
+        let result = receive(options, hook_request(1), answers) { mut flow =>
+            let _ = work_for(150)
+            answer_with_a_call(mut flow)
+        }
+        assert result.is_ok()
+        assert call_count("sendMessage") == 1
+        assert std.sys.Clock.now() == 150_000_000
+    }
+    assert drain(move answers) == ["200 "]
+}
+
+test "a handler that fails in time gives its failure" {
+    let answers: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(ready()) } {
+        let options = HookOptions { patience: std.time.millis(200), on_timeout: .Fail }
+        let result = receive(options, hook_request(1), answers) { _ =>
+            let _ = work_for(20)
+            .Err(Broken { reason: "processing failed" })
+        }
+        let .Err(e) = result else { return assert false }
+        assert "$e".contains("processing failed")
+        assert std.sys.Clock.now() == 20_000_000
+    }
+    assert drain(move answers) == ["500 "]
+}
+
+test "requests at the same time have results of their own" {
+    let steps: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(ready()) } {
+        scope {
+            let fast = fork { receive_one_of_three(1, steps) }
+            let slow = fork { receive_one_of_three(2, steps) }
+            let failing = fork { receive_one_of_three(3, steps) }
+            assert std.tasks.Task.join_ok(move fast) == "ok"
+            assert std.tasks.Task.join_ok(move slow) == "ok"
+            assert std.tasks.Task.join_ok(move failing).contains("update 3 failed")
+        }
+        assert std.sys.Clock.now() == 150_000_000
+    }
+    assert drain(move steps) == ["3 answered 500", "1 done", "1 answered 200", "2 answered 200", "2 done"]
+}
+
+/// The first update is fast, the second takes longer than the hook waits, and the third fails.
+priv fn receive_one_of_three(
+    id: i64,
+    steps: Shared<std.sync.Mutex<Vec<str>>>,
+) -> str needs { Robot, Telegram, std.tasks.Tasks } {
+    let result = Hook.receive<Broken>(
+        HookOptions { patience: std.time.millis(100), on_timeout: .Return },
+        hook_request(id),
+        { answer => note(steps, "$id answered ${answer.status}") },
+        { _ =>
+            if id == 3 {
+                let _ = work_for(20)
+                return .Err(Broken { reason: "update 3 failed" })
+            }
+            let _ = work_for(if id == 1 { 30 } else { 150 })
+            note(steps, "$id done")
+            .Ok(())
+        },
+    )
+    match result {
+        .Ok(_) => "ok",
+        .Err(e) => "$e",
+    }
+}
+
+/// A handler that takes this long.
+priv fn work_for(ms: i64) -> Result<(), Broken> needs { std.tasks.Tasks } {
+    std.tasks.sleep(std.time.millis(ms)) ?? ()
+    .Ok(())
+}
+
+/// Whether the routes run once for this request.
+priv fn is_handled(
+    options: HookOptions,
+    request: HookRequest,
+) -> bool needs { Robot, Telegram, std.tasks.Tasks } {
+    let calls = Shared.new_atomic<u64>(0)
+    let result = Hook.receive<Broken>(options, request, { _ => () }) { _ =>
+        count(calls)
+        .Ok(())
+    }
+    let is_ok = result.is_ok()
+    let total = counted(calls)
+    Shared.release_atomic(move calls)
+    is_ok && total == 1
+}

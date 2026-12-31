@@ -1,0 +1,19 @@
+namespace plasmagram
+
+test "escape_html hides the signs of HTML" {
+    assert escape_html("<b>Tom & \"Jerry\"</b>") == "&lt;b&gt;Tom &amp; &quot;Jerry&quot;&lt;/b&gt;"
+    assert escape_html("&lt;") == "&amp;lt;"
+    assert escape_html("") == ""
+}
+
+test "escape_markdown hides every sign of MarkdownV2" {
+    for sign in ["_", "*", "[", "]", "(", ")", "~", "`", ">", "#", "+", "-", "=", "|", "{", "}", ".", "!", "\\"] {
+        assert escape_markdown("a${sign}b") == "a\\${sign}b"
+    }
+    assert escape_markdown("1.5 € 👍 (ok)") == "1\\.5 € 👍 \\(ok\\)"
+}
+
+test "code and links in MarkdownV2 have fewer signs" {
+    assert escape_markdown_code("a.b(`x`) \\n") == "a.b(\\`x\\`) \\\\n"
+    assert escape_markdown_link("https://example.com/a_(b)\\") == "https://example.com/a_(b\\)\\\\"
+}

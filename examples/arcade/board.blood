@@ -1,0 +1,68 @@
+namespace arcade
+
+// Tic-tac-toe. A board is nine characters: `X` (you), `O` (the bot) or `.` (free).
+
+pub const EMPTY_BOARD: str = "........."
+
+priv const LINES: [[u64; 3]; 8] = [
+    [0, 1, 2], [3, 4, 5], [6, 7, 8],
+    [0, 3, 6], [1, 4, 7], [2, 5, 8],
+    [0, 4, 8], [2, 4, 6],
+]
+
+/// Centre first, then corners, then edges.
+priv const PREFERRED: [u64; 9] = [4, 0, 2, 6, 8, 1, 3, 5, 7]
+
+@derive(Copy, Eq, Show)
+pub enum Ending {
+    Playing
+    Won
+    Lost
+    Draw
+}
+
+pub fn cell(board: str, at: u64) -> str {
+    board[at..at + 1].clone()
+}
+
+pub fn placed(board: str, at: u64, mark: str) -> str {
+    let next = ""
+    for i in 0..9u64 {
+        if i == at { next.push(mark) } else { next.push(board[i..i + 1]) }
+    }
+    next
+}
+
+pub fn wins(board: str, mark: str) -> bool {
+    for line in 0..8u64 {
+        let marks: u64 = 0
+        for i in 0..3u64 {
+            if cell(board, LINES[line][i]) == mark { marks += 1 }
+        }
+        if marks == 3 { return true }
+    }
+    false
+}
+
+pub fn ending(board: str) -> Ending {
+    if wins(board, "X") { return .Won }
+    if wins(board, "O") { return .Lost }
+    if board.contains(".") { .Playing } else { .Draw }
+}
+
+/// The board after the bot's turn: it wins if it can, else blocks you, else takes the best square.
+pub fn reply_move(board: str) -> str {
+    if winning_square(board, "O") is .Some(at) { return placed(board, at, "O") }
+    if winning_square(board, "X") is .Some(at) { return placed(board, at, "O") }
+    for i in 0..9u64 {
+        if cell(board, PREFERRED[i]) == "." { return placed(board, PREFERRED[i], "O") }
+    }
+    board.clone()
+}
+
+priv fn winning_square(board: str, mark: str) -> Option<u64> {
+    for at in 0..9u64 {
+        if cell(board, at) == "." && wins(placed(board, at, mark), mark) { return .Some(at) }
+    }
+    .None
+}

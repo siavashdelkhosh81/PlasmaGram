@@ -1,0 +1,46 @@
+namespace plasmagram
+
+/// The most bytes that Telegram keeps in a button.
+pub const BUTTON_DATA_LIMIT: u64 = 64
+
+/// The data does not fit into a button.
+@derive(Eq, Show)
+pub enum BadButtonData {
+    /// It has this many bytes, which is more than `BUTTON_DATA_LIMIT`.
+    TooLong(u64)
+    /// The name is empty, or this part holds a `:`, which stands between the parts.
+    BadPart(str)
+}
+
+/// Data for a button that carries values, such as `buy:42:red`. Take its presses with `Flow.on_data`.
+pub fn button_data(name: str, values: [str]) -> str fails { BadButtonData } {
+    if name == "" || name.contains(":") { fail BadButtonData.BadPart(name.clone()) }
+    let data = name.clone()
+    for value in values {
+        if value.contains(":") { fail BadButtonData.BadPart(value.clone()) }
+        data.push(":$value")
+    }
+    if data.len() > BUTTON_DATA_LIMIT { fail BadButtonData.TooLong(data.len()) }
+    data
+}
+
+/// A press of a button made with `button_data`.
+pub struct DataHit {
+    pub query: CallbackQuery
+    /// The values in the button. An app that is not Telegram's own can send others, so check them.
+    pub values: Vec<str>
+}
+
+/// Takes presses of buttons made with `button_data` that have this name and this many values.
+pub fn Flow.on_data(mut flow: Flow, name: str, count: u64, run: (mut Flow, DataHit) -> () fails E) fails E {
+    let hit = flow.event.data_hit(name, count)
+    flow.on_value(move hit, run)?
+}
+
+priv fn Event.data_hit(event: Event, name: str, count: u64) -> Option<DataHit> {
+    let query = event.callback_query()?
+    let parts = query.data.clone()?.split(":")
+    if parts[0] != name || parts.len() != count + 1 { return .None }
+    let values = [parts[i].clone() for i in 1..parts.len()]
+    .Some(DataHit { query, values })
+}

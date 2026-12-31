@@ -1,0 +1,222 @@
+namespace plasmagram
+
+test "on takes events that fit one of its filters" {
+    let seen: Vec<Event> = []
+    for event in [text_event("test"), channel_text_event("")] {
+        let _ = Flow.run(event.clone()) { mut flow =>
+            flow.on(["::bot_command"]) { _ => assert false }?
+            flow.on(["::code", "message:text"]) { mut flow => seen.push(flow.event.clone()) }?
+        }?
+    }
+    assert seen == [text_event("test")]
+}
+
+test "nested filters must all fit" {
+    let seen: Vec<Event> = []
+    for event in [text_event("test"), channel_text_event("")] {
+        let _ = Flow.run(event.clone()) { mut flow =>
+            flow.on([":text"]) { mut flow =>
+                flow.on(["message"]) { mut flow => seen.push(flow.event.clone()) }?
+            }?
+        }?
+    }
+    assert seen == [text_event("test")]
+}
+
+test "on_text takes a message with this text" {
+    let calls: u64 = 0
+    let _ = Flow.run(text_event("test")) { mut flow =>
+        flow.on_text(Pattern.exact("test")) { _, _ => calls += 1 }
+    }
+    assert calls == 1
+}
+
+test "nested on_text routes must all fit" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(text_event("test")) { mut flow =>
+        flow.on_text(Pattern.regex("^x.*")?) { mut flow, _ =>
+            flow.on_text(Pattern.regex(".*st$")?) { _, _ => calls.push("outer does not fit") }
+        }?
+        flow.on_text(Pattern.regex("^x.*")?) { mut flow, _ =>
+            flow.on_text(Pattern.regex(".*x$")?) { _, _ => calls.push("neither fits") }
+        }?
+        flow.on_text(Pattern.regex("^te.*")?) { mut flow, _ =>
+            flow.on_text(Pattern.regex(".*st$")?) { _, _ => calls.push("both fit") }
+        }?
+    }?
+    assert calls == ["both fit"]
+}
+
+test "on_command takes a command" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(command_event("/start", 6)) { mut flow =>
+        flow.on_command(["start"]) { _, hit => calls.push(hit.command.name.clone()) }
+    }
+    assert calls == ["start"]
+}
+
+test "nested on_command routes must all fit" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(command_event("/start", 6)) { mut flow =>
+        flow.on_command(["help"]) { mut flow, _ =>
+            flow.on_command(["start", "settings"]) { _, _ => calls.push("outer does not fit") }
+        }
+        flow.on_command(["help", "start"]) { mut flow, _ =>
+            flow.on_command(["settings"]) { _, _ => calls.push("inner does not fit") }
+        }
+        flow.on_command(["help", "start"]) { mut flow, _ =>
+            flow.on_command(["start", "settings"]) { _, _ => calls.push("both fit") }
+        }
+    }
+    assert calls == ["both fit"]
+}
+
+test "on_chat takes events from these types of chat" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(chat_event("group")) { mut flow =>
+        flow.on_chat(["private"]) { _, _ => calls.push("wrong") }
+        flow.on_chat(["group", "supergroup"]) { _, chat => calls.push(chat.type.clone()) }
+    }
+    assert calls == ["group"]
+}
+
+test "nested on_chat routes must all fit" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(chat_event("group")) { mut flow =>
+        flow.on_chat(["channel"]) { mut flow, _ =>
+            flow.on_chat(["group", "supergroup"]) { _, _ => calls.push("outer does not fit") }
+        }
+        flow.on_chat(["channel", "group"]) { mut flow, _ =>
+            flow.on_chat(["supergroup"]) { _, _ => calls.push("inner does not fit") }
+        }
+        flow.on_chat(["channel", "group"]) { mut flow, _ =>
+            flow.on_chat(["group", "supergroup"]) { _, _ => calls.push("both fit") }
+        }
+    }
+    assert calls == ["both fit"]
+}
+
+test "on_button takes button data that fit" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(button_event("test")) { mut flow =>
+        flow.on_button(Pattern.exact("no-data")) { _, _ => calls.push("wrong") }
+        flow.on_button(Pattern.any_of(["nope", "test"])) { _, hit => calls.push(hit.found.text.clone()) }
+    }
+    assert calls == ["test"]
+}
+
+test "nested on_button routes must all fit" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(button_event("test")) { mut flow =>
+        flow.on_button(Pattern.exact("nope")) { mut flow, _ =>
+            flow.on_button(Pattern.any_of(["test", "nei"])) { _, _ => calls.push("outer does not fit") }
+        }
+        flow.on_button(Pattern.any_of(["nope", "test"])) { mut flow, _ =>
+            flow.on_button(Pattern.exact("nei")) { _, _ => calls.push("inner does not fit") }
+        }
+        flow.on_button(Pattern.exact("nope").or(Pattern.regex("test")?)) { mut flow, _ =>
+            flow.on_button(Pattern.any_of(["test", "nei"])) { _, _ => calls.push("both fit") }
+        }
+    }?
+    assert calls == ["both fit"]
+}
+
+test "on_game takes game names that fit" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(game_event("test")) { mut flow =>
+        flow.on_game(Pattern.exact("no-data")) { _, _ => calls.push("wrong") }
+        flow.on_game(Pattern.any_of(["nope", "test"])) { _, hit => calls.push(hit.found.text.clone()) }
+    }
+    assert calls == ["test"]
+}
+
+test "nested on_game routes must all fit" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(game_event("test")) { mut flow =>
+        flow.on_game(Pattern.exact("nope")) { mut flow, _ =>
+            flow.on_game(Pattern.any_of(["test", "nei"])) { _, _ => calls.push("outer does not fit") }
+        }
+        flow.on_game(Pattern.any_of(["nope", "test"])) { mut flow, _ =>
+            flow.on_game(Pattern.exact("nei")) { _, _ => calls.push("inner does not fit") }
+        }
+        flow.on_game(Pattern.exact("nope").or(Pattern.regex("test")?)) { mut flow, _ =>
+            flow.on_game(Pattern.any_of(["test", "nei"])) { _, _ => calls.push("both fit") }
+        }
+    }?
+    assert calls == ["both fit"]
+}
+
+test "on_inline_query takes inline queries that fit" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(inline_query_event("test")) { mut flow =>
+        flow.on_inline_query(Pattern.exact("no-data")) { _, _ => calls.push("wrong") }
+        flow.on_inline_query(Pattern.any_of(["nope", "test"])) { _, hit => calls.push(hit.found.text.clone()) }
+    }
+    assert calls == ["test"]
+}
+
+test "nested on_inline_query routes must all fit" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(inline_query_event("test")) { mut flow =>
+        flow.on_inline_query(Pattern.exact("nope")) { mut flow, _ =>
+            flow.on_inline_query(Pattern.any_of(["test", "nei"])) { _, _ => calls.push("outer does not fit") }
+        }
+        flow.on_inline_query(Pattern.any_of(["nope", "test"])) { mut flow, _ =>
+            flow.on_inline_query(Pattern.exact("nei")) { _, _ => calls.push("inner does not fit") }
+        }
+        flow.on_inline_query(Pattern.exact("nope").or(Pattern.regex("test")?)) { mut flow, _ =>
+            flow.on_inline_query(Pattern.any_of(["test", "nei"])) { _, _ => calls.push("both fit") }
+        }
+    }?
+    assert calls == ["both fit"]
+}
+
+test "on_checkout takes pre-checkout payloads that fit" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(checkout_event("test")) { mut flow =>
+        flow.on_checkout(Pattern.exact("no-data")) { _, _ => calls.push("wrong") }
+        flow.on_checkout(Pattern.any_of(["nope", "test"])) { _, hit => calls.push(hit.found.text.clone()) }
+    }
+    assert calls == ["test"]
+}
+
+test "nested on_checkout routes must all fit" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(checkout_event("test")) { mut flow =>
+        flow.on_checkout(Pattern.exact("nope")) { mut flow, _ =>
+            flow.on_checkout(Pattern.any_of(["test", "nei"])) { _, _ => calls.push("outer does not fit") }
+        }
+        flow.on_checkout(Pattern.any_of(["nope", "test"])) { mut flow, _ =>
+            flow.on_checkout(Pattern.exact("nei")) { _, _ => calls.push("inner does not fit") }
+        }
+        flow.on_checkout(Pattern.exact("nope").or(Pattern.regex("test")?)) { mut flow, _ =>
+            flow.on_checkout(Pattern.any_of(["test", "nei"])) { _, _ => calls.push("both fit") }
+        }
+    }?
+    assert calls == ["both fit"]
+}
+
+test "on_shipping takes shipping payloads that fit" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(shipping_event("test")) { mut flow =>
+        flow.on_shipping(Pattern.exact("no-data")) { _, _ => calls.push("wrong") }
+        flow.on_shipping(Pattern.any_of(["nope", "test"])) { _, hit => calls.push(hit.found.text.clone()) }
+    }
+    assert calls == ["test"]
+}
+
+test "nested on_shipping routes must all fit" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(shipping_event("test")) { mut flow =>
+        flow.on_shipping(Pattern.exact("nope")) { mut flow, _ =>
+            flow.on_shipping(Pattern.any_of(["test", "nei"])) { _, _ => calls.push("outer does not fit") }
+        }
+        flow.on_shipping(Pattern.any_of(["nope", "test"])) { mut flow, _ =>
+            flow.on_shipping(Pattern.exact("nei")) { _, _ => calls.push("inner does not fit") }
+        }
+        flow.on_shipping(Pattern.exact("nope").or(Pattern.regex("test")?)) { mut flow, _ =>
+            flow.on_shipping(Pattern.any_of(["test", "nei"])) { _, _ => calls.push("both fit") }
+        }
+    }?
+    assert calls == ["both fit"]
+}

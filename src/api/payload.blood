@@ -1,0 +1,91 @@
+namespace plasmagram
+
+/// The parameters of a call. It is like JSON, but can also hold files.
+@derive(Eq, Show)
+pub enum Payload {
+    Null
+    Bool(bool)
+    Int(i64)
+    Float(f64)
+    Text(str)
+    List(Vec<Payload>)
+    Object(Vec<(str, Payload)>)
+    File(Upload)
+}
+
+/// Whether there is a file anywhere inside. Such a call is sent as a form, any other as JSON.
+pub fn Payload.has_upload(payload: Payload) -> bool {
+    match payload {
+        .File(_) => true,
+        .List(items) => {
+            for item in items {
+                if item.has_upload() { return true }
+            }
+            false
+        }
+        .Object(fields) => {
+            for (_, value) in fields {
+                if value.has_upload() { return true }
+            }
+            false
+        }
+        _ => false,
+    }
+}
+
+/// The payload as JSON text. It leaves out object fields that are `Null`. A file has
+/// no JSON form: a form replaces each file by a reference before it gets here.
+fn Payload.to_json_text(payload: Payload) -> str {
+    match payload {
+        .Null => "null",
+        .Bool(value) => std.json.encode(value),
+        .Int(value) => std.json.encode(value),
+        .Float(value) => std.json.encode(value),
+        .Text(value) => std.json.encode(value),
+        .File(_) => "null",
+        .List(items) => {
+            let parts: Vec<str> = []
+            for item in items { parts.push(item.to_json_text()) }
+            "[${std.text.join(parts, ",")}]"
+        }
+        .Object(fields) => {
+            let parts: Vec<str> = []
+            for (name, value) in fields {
+                if value == .Null { continue }
+                parts.push("${std.json.encode(name)}:${value.to_json_text()}")
+            }
+            "{${std.text.join(parts, ",")}}"
+        }
+    }
+}
+
+/// Turns a typed value, such as a `ReplyParameters`, into a payload.
+fn Payload.of<T: std.Json>(value: T) -> Payload {
+    let encoded = std.json.encode(value)
+    let parsed = try { std.json.decode<std.json.Value>(encoded)? } catch {
+        std.json.Bad { .. } => return .Null
+    }
+    Payload.from_value(parsed)
+}
+
+fn Payload.from_value(value: std.json.Value) -> Payload {
+    match value {
+        .Null => .Null,
+        .Bool { value } => .Bool(value),
+        .Str { value } => .Text(value.clone()),
+        .Number { .. } => match value.as_i64() {
+            .Some(number) => .Int(number),
+            .None => .Float(value.as_f64() ?? 0.0),
+        },
+        .List { items } => {
+            let list: Vec<Payload> = []
+            for i in 0..items.len() { list.push(Payload.from_value(items[i])) }
+            .List(move list)
+        }
+        .Object { keys, values } => {
+            let fields: Vec<(str, Payload)> = []
+            for i in 0..keys.len() { fields.push((keys[i].clone(), Payload.from_value(values[i]))) }
+            .Object(move fields)
+        }
+    }
+}

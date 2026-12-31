@@ -1,0 +1,8 @@
+namespace plasmagram
+
+/// Marks code that is not written yet. A test that reaches it fails.
+priv fn todo<T>() -> T {
+    let written = false
+    assert written
+    todo()
+}

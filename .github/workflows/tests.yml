@@ -1,0 +1,46 @@
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Blood 0.0.28
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blood 0.0.28
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.28/tools/install/install.sh -o "$RUNNER_TEMP/install.sh"
+          sh "$RUNNER_TEMP/install.sh" --version 0.0.28
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - run: blood check
+      - run: blood lint
+      - run: blood test
+      # The code in the README, the user guide and the skill must compile.
+      - run: tools/check_docs.py
+
+  # Older versions that still work. docs/blood-versions.md lists them too. When a new Blood version
+  # makes one of them fail, take it out of both.
+  older:
+    name: Blood ${{ matrix.blood }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        blood: ["0.0.27", "0.0.26"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blood ${{ matrix.blood }}
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/anomalyco/blood/v${{ matrix.blood }}/tools/install/install.sh" -o "$RUNNER_TEMP/install.sh"
+          sh "$RUNNER_TEMP/install.sh" --version "${{ matrix.blood }}"
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - run: tools/blood_version.py try "${{ matrix.blood }}"

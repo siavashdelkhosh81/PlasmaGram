@@ -1,0 +1,42 @@
+namespace plasmagram
+
+test "changing a returned list does not change the next one" {
+    let kinds = every_update_kind()
+    kinds.clear()
+
+    assert every_update_kind().len() == 29
+}
+
+// Showing a value prints every field it has, set or not, so these two tests notice a field that
+// the Telegram types gain.
+
+test "every update kind Telegram has is listed" {
+    let fields = "${Update {}}".replace("Update { ", "").replace(" }", "").split(", ")
+    let kinds: Vec<str> = []
+    for field in fields {
+        let name = field.split(":")[0]
+        if name != "update_id" {
+            kinds.push(name.clone())
+        }
+    }
+    kinds.sort()
+
+    let listed = every_update_kind()
+    listed.sort()
+    assert listed == kinds
+}
+
+test "every chat permission is granted" {
+    let permissions = "${unrestricted_permissions()}"
+
+    assert !permissions.contains("Option.None")
+    assert !permissions.contains("false")
+}
+
+test "standard update kinds leave out only the three opt-in ones" {
+    let standard = standard_update_kinds()
+    let opt_in = every_update_kind().filter { kind => !standard.contains(kind) }
+
+    assert standard.len() == 26
+    assert opt_in == ["chat_member", "message_reaction", "message_reaction_count"]
+}

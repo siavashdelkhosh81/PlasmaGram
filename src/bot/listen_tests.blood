@@ -1,0 +1,255 @@
+namespace plasmagram
+
+test "listen ends with the refusal when the token is wrong" {
+    provide { Lab, Robot.Live(RobotOptions {}) } { assert_listen_ends_with(401)? }
+}
+
+test "listen ends with the refusal when another copy is listening" {
+    provide { Lab, Robot.Live(RobotOptions {}) } { assert_listen_ends_with(409)? }
+}
+
+/// Listens to a Telegram that refuses with this code.
+priv fn assert_listen_ends_with(code: i64) needs {
+    Robot,
+    Telegram,
+    Script,
+    std.tasks.Tasks,
+} fails { Missing } {
+    Script.add("getMe", .Answer(std.json.encode(test_account())))
+    Script.add("getUpdates", .Refuse { code, retry_after: .None })
+    let .Err(.Call(.Refused(refusal))) = try listen_quietly() else { fail Missing {} }
+    assert refusal.code == code
+    assert !Robot.is_listening()
+    assert call_count("getUpdates") == 1
+}
+
+test "listen waits as long as Telegram asks and tries again" {
+    provide { Lab, Robot.Live(RobotOptions { account: .Some(test_account()) }) } {
+        Script.add("getUpdates", .Refuse { code: 429, retry_after: .Some(30) })
+        Script.add("getUpdates", .Hang)
+        scope {
+            let listening = fork { listen_quietly()? }
+            std.tasks.sleep(std.time.millis(29_999)) ?? ()
+            assert call_count("getUpdates") == 1
+            std.tasks.sleep(std.time.millis(2)) ?? ()
+            assert call_count("getUpdates") == 2
+            Robot.halt()
+            assert std.tasks.Task.join(move listening).is_ok()
+        }
+        // The last call tells Telegram which updates are done.
+        assert call_count("getUpdates") == 3
+    }
+}
+
+test "listen hands handler failures over and goes on" {
+    let messages: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(RobotOptions { account: .Some(test_account()) }) } {
+        Script.add("getUpdates", .Answer(std.json.encode<Vec<Update>>([text_update(1)])))
+        Script.add("getUpdates", .Hang)
+        scope {
+            let listening = fork {
+                Robot.listen<Broken>(
+                    ListenOptions {},
+                    { _ => .Err(Broken {}) },
+                    { failure => messages.with_mutex { mut messages => messages.push("$failure") } },
+                )?
+            }
+            std.tasks.sleep(std.time.millis(10)) ?? ()
+            assert call_count("getUpdates") == 2
+            Robot.halt()
+            assert std.tasks.Task.join(move listening).is_ok()
+        }
+    }
+    let messages = drain(move messages)
+    assert messages.len() == 1
+    assert messages[0].contains("broken")
+}
+
+test "is_listening is true from start to halt" {
+    provide { Lab, Robot.Live(RobotOptions { account: .Some(test_account()) }) } {
+        Script.add("getUpdates", .Hang)
+        assert !Robot.is_listening()
+        scope {
+            let listening = fork { listen_quietly()? }
+            std.tasks.sleep(std.time.millis(10)) ?? ()
+            assert Robot.is_listening()
+            Robot.halt()
+            assert std.tasks.Task.join(move listening).is_ok()
+        }
+        assert !Robot.is_listening()
+    }
+}
+
+test "listen_with calls on_start once with the account" {
+    let names: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(RobotOptions { account: .Some(test_account()) }) } {
+        Script.add("getUpdates", .Hang)
+        scope {
+            let listening = fork {
+                Robot.listen_with<Broken>(
+                    ListenOptions {},
+                    { account => names.with_mutex { mut names => names.push(account.first_name.clone()) } },
+                    { _ => () },
+                    { _ => .Ok(()) },
+                    { _ => () },
+                )?
+            }
+            std.tasks.sleep(std.time.millis(10)) ?? ()
+            Robot.halt()
+            assert std.tasks.Task.join(move listening).is_ok()
+        }
+    }
+    assert drain(move names) == ["Test Bot"]
+}
+
+test "halt does nothing when the robot is not listening" {
+    provide { Lab, Robot.Live(RobotOptions { account: .Some(test_account()) }) } {
+        assert !Robot.is_listening()
+        Robot.halt()
+        assert !Robot.is_listening()
+    }
+}
+
+test "a second listen does nothing" {
+    provide { Lab, Robot.Live(RobotOptions { account: .Some(test_account()) }) } {
+        Script.add("getUpdates", .Hang)
+        scope {
+            let listening = fork { listen_quietly()? }
+            std.tasks.sleep(std.time.millis(10)) ?? ()
+            assert call_count("deleteWebhook") == 1
+            assert call_count("getUpdates") == 1
+
+            assert (try listen_quietly()).is_ok()
+            assert call_count("deleteWebhook") == 1
+            assert call_count("getUpdates") == 1
+
+            Robot.halt()
+            assert std.tasks.Task.join(move listening).is_ok()
+        }
+    }
+}
+
+test "listen removes the webhook first" {
+    provide { Lab, Robot.Live(RobotOptions { account: .Some(test_account()) }) } {
+        Script.add("getUpdates", .Hang)
+        scope {
+            let listening = fork { listen_quietly()? }
+            std.tasks.sleep(std.time.millis(10)) ?? ()
+            Robot.halt()
+            assert std.tasks.Task.join(move listening).is_ok()
+        }
+        assert call_count("deleteWebhook") == 1
+        assert Script.calls()[0].method == "deleteWebhook"
+    }
+}
+
+test "listen handles updates in order" {
+    let ids: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(RobotOptions {}) } {
+        Script.add("getMe", .Answer(std.json.encode(test_account())))
+        Script.add("getUpdates", .Answer(std.json.encode<Vec<Update>>([text_update(1), text_update(2)])))
+        Script.add("getUpdates", .Hang)
+        scope {
+            let listening = fork {
+                Robot.listen<Broken>(
+                    ListenOptions {},
+                    { mut flow =>
+                        ids.with_mutex { mut ids => ids.push("${flow.event.update.update_id}") }
+                        .Ok(())
+                    },
+                    { _ => () },
+                )?
+            }
+            std.tasks.sleep(std.time.millis(10)) ?? ()
+            Robot.halt()
+            assert std.tasks.Task.join(move listening).is_ok()
+        }
+    }
+    assert drain(move ids) == ["1", "2"]
+}
+
+test "listen skips an update that it cannot read, says so, and goes on" {
+    let notes: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(RobotOptions { account: .Some(test_account()) }) } {
+        let unreadable = r#"{"update_id":2,"message":{"message_id":1,"date":"soon","chat":{"id":1,"type":"private"}}}"#
+        let unknown_kind = r#"{"update_id":3,"brand_new_kind":{"a":1}}"#
+        Script.add("getUpdates", .Answer("[${std.json.encode(text_update(1))},$unreadable,$unknown_kind]"))
+        Script.add("getUpdates", .Hang)
+        scope {
+            let listening = fork { listen_and_note(notes)? }
+            std.tasks.sleep(std.time.millis(10)) ?? ()
+            Robot.halt()
+            assert std.tasks.Task.join(move listening).is_ok()
+        }
+        // The second request tells Telegram that all three are done.
+        assert Script.calls()[2].payload.to_json_text().starts_with(r#"{"offset":4,"#)
+    }
+    let notes = drain(move notes)
+    assert notes.len() == 3
+    assert notes[0] == "handled 1"
+    assert notes[1].contains("Skipped update 2")
+    assert notes[2] == "handled 3"
+}
+
+test "listen says when it cannot reach Telegram, and goes on" {
+    let notes: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(RobotOptions { account: .Some(test_account()) }) } {
+        Script.add("deleteWebhook", .Drop)
+        Script.add("getUpdates", .Drop)
+        Script.add("getUpdates", .Answer(std.json.encode<Vec<Update>>([text_update(1)])))
+        Script.add("getUpdates", .Hang)
+        scope {
+            let listening = fork { listen_and_note(notes)? }
+            std.tasks.sleep(std.time.seconds(4)) ?? ()
+            Robot.halt()
+            assert std.tasks.Task.join(move listening).is_ok()
+        }
+    }
+    let notes = drain(move notes)
+    assert notes.len() == 3
+    assert notes[0].contains("deleteWebhook")
+    assert notes[1].contains("getUpdates")
+    assert notes[2] == "handled 1"
+}
+
+test "listen gives up on a request that Telegram never answers" {
+    let notes: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(RobotOptions { account: .Some(test_account()) }) } {
+        Script.add("getUpdates", .Hang)
+        Script.add("getUpdates", .Answer(std.json.encode<Vec<Update>>([text_update(1)])))
+        Script.add("getUpdates", .Hang)
+        scope {
+            let listening = fork { listen_and_note(notes)? }
+            std.tasks.sleep(std.time.seconds(64)) ?? ()
+            Robot.halt()
+            assert std.tasks.Task.join(move listening).is_ok()
+        }
+    }
+    let notes = drain(move notes)
+    assert notes.len() == 2
+    assert notes[0].contains("no answer")
+    assert notes[1] == "handled 1"
+}
+
+/// Listens, and notes each update that is handled and each trouble.
+priv fn listen_and_note(notes: Shared<std.sync.Mutex<Vec<str>>>) needs {
+    Robot,
+    Telegram,
+    std.tasks.Tasks,
+} fails { ListenFailed } {
+    Robot.listen_with<Broken>(
+        ListenOptions {},
+        { _ => () },
+        { trouble => note(notes, "$trouble") },
+        { mut flow =>
+            note(notes, "handled ${flow.event.update.update_id}")
+            .Ok(())
+        },
+        { _ => () },
+    )?
+}
+
+/// Listens with routes that do nothing.
+priv fn listen_quietly() needs { Robot, Telegram, std.tasks.Tasks } fails { ListenFailed } {
+    Robot.listen<Broken>(ListenOptions {}, { _ => .Ok(()) }, { _ => () })?
+}

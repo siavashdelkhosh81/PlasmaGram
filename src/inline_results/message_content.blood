@@ -1,0 +1,71 @@
+namespace plasmagram
+
+// The message an inline answer sends. These cover the required parts. To set optional parts, build
+// the variant yourself, for example `InputMessageContent.Text(InputTextMessageContent { ... })`.
+
+/// A text message.
+pub fn InlineAnswer.say(text: str) -> InputMessageContent {
+    InputMessageContent.Text(InputTextMessageContent { message_text: text.clone() })
+}
+
+/// A rich message.
+pub fn InlineAnswer.rich(move message: InputRichMessage) -> InputMessageContent {
+    InputMessageContent.Rich(InputRichMessageContent { rich_message: move message })
+}
+
+/// A point on a map.
+pub fn InlineAnswer.point(latitude: f64, longitude: f64) -> InputMessageContent {
+    InputMessageContent.Location(InputLocationMessageContent { latitude, longitude })
+}
+
+/// A named place.
+pub fn InlineAnswer.place(
+    title: str,
+    latitude: f64,
+    longitude: f64,
+    address: str,
+) -> InputMessageContent {
+    InputMessageContent.Venue(InputVenueMessageContent {
+        title: title.clone(),
+        latitude,
+        longitude,
+        address: address.clone(),
+    })
+}
+
+/// A phone contact.
+pub fn InlineAnswer.person(first_name: str, phone_number: str) -> InputMessageContent {
+    InputMessageContent.Contact(InputContactMessageContent {
+        first_name: first_name.clone(),
+        phone_number: phone_number.clone(),
+    })
+}
+
+/// An invoice.
+pub fn InlineAnswer.bill(
+    title: str,
+    description: str,
+    payload: str,
+    provider_token: str,
+    currency: str,
+    move prices: Vec<LabeledPrice>,
+) -> InputMessageContent {
+    InputMessageContent.Invoice(InputInvoiceMessageContent {
+        title: title.clone(),
+        description: description.clone(),
+        payload: payload.clone(),
+        provider_token: .Some(provider_token.clone()),
+        currency: currency.clone(),
+        prices: move prices,
+    })
+}
+
+/// A widget made from HTML.
+pub fn InlineAnswer.widget(html: str) -> InputMessageContent {
+    InputMessageContent.Widget(InputWidgetMessageContent { html: html.clone() })
+}
+
+/// A widget that was shared before, by its id.
+pub fn InlineAnswer.shared_widget(widget_id: str) -> InputMessageContent {
+    InputMessageContent.SharedWidget(InputSharedWidgetMessageContent { widget_id: widget_id.clone() })
+}

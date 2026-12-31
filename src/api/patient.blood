@@ -1,0 +1,47 @@
+namespace plasmagram
+
+@derive(Copy)
+pub struct PatientOptions {
+    /// How often to try the same call again.
+    pub tries: u64 = 3
+    /// The longest single wait. When Telegram asks for more, the call fails at once.
+    pub longest_wait_seconds: i64 = 60
+}
+
+/// Waits and tries again when Telegram says that the bot sends too much (error 429). Goes on top of
+/// `Telegram.Live`.
+///
+/// Only those calls are repeated, because Telegram surely did not carry them out. After a network
+/// failure nobody knows, and another try could send a message twice.
+///
+/// `Robot.listen` handles one update after the other, so everybody waits along.
+pub layer Telegram.Patient(options: PatientOptions): Telegram needs { Telegram, std.tasks.Tasks } {
+    fn call(method: str, payload: Payload) -> str fails { CallFailed } {
+        // `Robot.listen` waits by itself, and stops waiting when the bot is halted.
+        let left = if method == "getUpdates" { 0 } else { options.tries }
+        loop {
+            match try Telegram.call(method, payload) {
+                .Ok(result) => return result,
+                .Err(failure) => if !wait_as_asked(options, failure, mut left) { fail failure },
+            }
+        }
+    }
+    fn fetch(file_path: str) -> Vec<u8> fails { CallFailed } {
+        let left = options.tries
+        loop {
+            match try Telegram.fetch(file_path) {
+                .Ok(content) => return content,
+                .Err(failure) => if !wait_as_asked(options, failure, mut left) { fail failure },
+            }
+        }
+    }
+}
+
+/// Waits as long as Telegram asked, and takes one from the tries that are left. Returns false when
+/// there should be no other try.
+priv fn wait_as_asked(options: PatientOptions, failure: CallFailed, mut left: u64) -> bool needs { std.tasks.Tasks } {
+    let .Some(seconds) = retry_after_seconds(failure) else { return false }
+    if left == 0 || seconds > options.longest_wait_seconds { return false }
+    left -= 1
+    pause(seconds * 1000)
+}

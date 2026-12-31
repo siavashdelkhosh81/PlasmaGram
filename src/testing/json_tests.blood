@@ -1,0 +1,15 @@
+namespace plasmagram
+
+test "assert_json_contains allows extra keys" {
+    assert_json_contains(r#"{"a":1,"b":[{"c":2,"d":3}]}"#, r#"{"b":[{"c":2}]}"#)?
+}
+
+test "json_mismatches names each difference" {
+    let actual = std.json.decode<std.json.Value>(r#"{"a":1,"b":[1,2],"c":{"d":"x"}}"#)?
+    let expected = std.json.decode<std.json.Value>(r#"{"a":2,"b":[1],"c":{"e":"x"}}"#)?
+    assert json_mismatches(actual, expected, "$") == ["$.a: 1 != 2", "$.b: [1,2] != [1]", "$.c.e is missing"]
+}
+
+test "assert_json_equal ignores key order" {
+    assert_json_equal(r#"{"a":1,"b":2}"#, r#"{"b":2,"a":1}"#)?
+}

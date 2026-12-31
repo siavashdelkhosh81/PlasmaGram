@@ -1,0 +1,58 @@
+namespace plasmagram
+
+/// Like `Memory`, but reads the shelf only when the value is needed.
+pub struct LazyMemory<S> {
+    priv key: Option<str>
+    priv state: LazyState
+    priv initial: Option<S>
+}
+
+priv enum LazyState {
+    /// The shelf was not asked yet.
+    Unread
+    /// What the value is now, as JSON, or none.
+    Known(Option<str>)
+}
+
+/// Like `Flow.remember`, but touches the shelf only when `body` uses the value.
+pub fn Flow.remember_lazily<S: std.Json>(
+    mut flow: Flow,
+    move options: MemoryOptions<S>,
+    body: (mut Flow, mut LazyMemory<S>) -> () fails E,
+) needs { Shelf } fails { MemoryFailed, E } {
+    let key: Option<str> = memory_key(flow.event, options.key, options.prefix)
+    let memory: LazyMemory<S> = LazyMemory { key: key.clone(), state: .Unread, initial: options.initial }
+    body(mut flow, mut memory)?
+    if key is .Some(k) {
+        if memory.state is .Known(text) { save(k, text)? }
+    }
+}
+
+pub fn LazyMemory.get<S: std.Json>(
+    mut memory: LazyMemory<S>,
+) -> Option<S> needs { Shelf } fails { MemoryFailed } {
+    let .Some(key) = memory.key else { fail MemoryFailed.NoKey }
+    if memory.state is .Unread { memory.state = .Known(load(key, memory.initial)?) }
+    let .Known(text) = memory.state else { return .None }
+    decoded<S>(text)?
+}
+
+pub fn LazyMemory.set<S: std.Json>(mut memory: LazyMemory<S>, move value: S) fails { MemoryFailed } {
+    require_key(memory.key)?
+    memory.state = .Known(.Some(std.json.encode(value)))
+}
+
+/// Replaces the value with what `change` makes of it. Does nothing when there is none.
+pub fn LazyMemory.edit<S: std.Json>(
+    mut memory: LazyMemory<S>,
+    change: (S) -> S,
+) needs { Shelf } fails { MemoryFailed } {
+    let .Some(value) = memory.get()? else { return }
+    memory.set(change(value))?
+}
+
+/// Erases the value from the shelf.
+pub fn LazyMemory.clear<S>(mut memory: LazyMemory<S>) fails { MemoryFailed } {
+    require_key(memory.key)?
+    memory.state = .Known(.None)
+}

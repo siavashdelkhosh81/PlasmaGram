@@ -1,0 +1,147 @@
+namespace plasmagram
+
+// `sending` replaces what Telegram would post for an answer with a message of your own.
+
+pub fn InlineQueryResultAudio.sending(
+    move answer: InlineQueryResultAudio,
+    move content: InputMessageContent,
+) -> InlineQueryResultAudio {
+    answer.input_message_content = .Some(move content)
+    answer
+}
+
+pub fn InlineQueryResultCachedAudio.sending(
+    move answer: InlineQueryResultCachedAudio,
+    move content: InputMessageContent,
+) -> InlineQueryResultCachedAudio {
+    answer.input_message_content = .Some(move content)
+    answer
+}
+
+pub fn InlineQueryResultCachedDocument.sending(
+    move answer: InlineQueryResultCachedDocument,
+    move content: InputMessageContent,
+) -> InlineQueryResultCachedDocument {
+    answer.input_message_content = .Some(move content)
+    answer
+}
+
+pub fn InlineQueryResultCachedGif.sending(
+    move answer: InlineQueryResultCachedGif,
+    move content: InputMessageContent,
+) -> InlineQueryResultCachedGif {
+    answer.input_message_content = .Some(move content)
+    answer
+}
+
+pub fn InlineQueryResultCachedMpeg4Gif.sending(
+    move answer: InlineQueryResultCachedMpeg4Gif,
+    move content: InputMessageContent,
+) -> InlineQueryResultCachedMpeg4Gif {
+    answer.input_message_content = .Some(move content)
+    answer
+}
+
+pub fn InlineQueryResultCachedPhoto.sending(
+    move answer: InlineQueryResultCachedPhoto,
+    move content: InputMessageContent,
+) -> InlineQueryResultCachedPhoto {
+    answer.input_message_content = .Some(move content)
+    answer
+}
+
+pub fn InlineQueryResultCachedSticker.sending(
+    move answer: InlineQueryResultCachedSticker,
+    move content: InputMessageContent,
+) -> InlineQueryResultCachedSticker {
+    answer.input_message_content = .Some(move content)
+    answer
+}
+
+pub fn InlineQueryResultCachedVideo.sending(
+    move answer: InlineQueryResultCachedVideo,
+    move content: InputMessageContent,
+) -> InlineQueryResultCachedVideo {
+    answer.input_message_content = .Some(move content)
+    answer
+}
+
+pub fn InlineQueryResultCachedVoice.sending(
+    move answer: InlineQueryResultCachedVoice,
+    move content: InputMessageContent,
+) -> InlineQueryResultCachedVoice {
+    answer.input_message_content = .Some(move content)
+    answer
+}
+
+pub fn InlineQueryResultContact.sending(
+    move answer: InlineQueryResultContact,
+    move content: InputMessageContent,
+) -> InlineQueryResultContact {
+    answer.input_message_content = .Some(move content)
+    answer
+}
+
+pub fn InlineQueryResultDocument.sending(
+    move answer: InlineQueryResultDocument,
+    move content: InputMessageContent,
+) -> InlineQueryResultDocument {
+    answer.input_message_content = .Some(move content)
+    answer
+}
+
+pub fn InlineQueryResultGif.sending(
+    move answer: InlineQueryResultGif,
+    move content: InputMessageContent,
+) -> InlineQueryResultGif {
+    answer.input_message_content = .Some(move content)
+    answer
+}
+
+pub fn InlineQueryResultLocation.sending(
+    move answer: InlineQueryResultLocation,
+    move content: InputMessageContent,
+) -> InlineQueryResultLocation {
+    answer.input_message_content = .Some(move content)
+    answer
+}
+
+pub fn InlineQueryResultMpeg4Gif.sending(
+    move answer: InlineQueryResultMpeg4Gif,
+    move content: InputMessageContent,
+) -> InlineQueryResultMpeg4Gif {
+    answer.input_message_content = .Some(move content)
+    answer
+}
+
+pub fn InlineQueryResultPhoto.sending(
+    move answer: InlineQueryResultPhoto,
+    move content: InputMessageContent,
+) -> InlineQueryResultPhoto {
+    answer.input_message_content = .Some(move content)
+    answer
+}
+
+pub fn InlineQueryResultVenue.sending(
+    move answer: InlineQueryResultVenue,
+    move content: InputMessageContent,
+) -> InlineQueryResultVenue {
+    answer.input_message_content = .Some(move content)
+    answer
+}
+
+pub fn InlineQueryResultVideo.sending(
+    move answer: InlineQueryResultVideo,
+    move content: InputMessageContent,
+) -> InlineQueryResultVideo {
+    answer.input_message_content = .Some(move content)
+    answer
+}
+
+pub fn InlineQueryResultVoice.sending(
+    move answer: InlineQueryResultVoice,
+    move content: InputMessageContent,
+) -> InlineQueryResultVoice {
+    answer.input_message_content = .Some(move content)
+    answer
+}

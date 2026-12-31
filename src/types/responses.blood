@@ -1,0 +1,11 @@
+namespace plasmagram
+
+/// Describes why a request was unsuccessful.
+@derive(std.Json, Eq, Show, Copy)
+pub struct ResponseParameters {
+    /// The group has been migrated to a supergroup with the specified identifier.
+    @std.Json(omit_empty) pub migrate_to_chat_id: Option<i64> = .None
+    /// In case of exceeding flood control, the number of seconds left to wait before the request
+    /// can be repeated
+    @std.Json(omit_empty) pub retry_after: Option<i64> = .None
+}

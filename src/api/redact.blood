@@ -1,0 +1,16 @@
+namespace plasmagram
+
+/// The text with every bot token hidden. Telegram puts the token in the path of its URLs, as
+/// `/bot<token>/`, and error texts often hold the URL.
+priv fn hide_tokens(text: str) -> str {
+    let parts = text.split("/bot")
+    let hidden = parts[0].clone()
+    for i in 1..parts.len() {
+        hidden.push("/bot")
+        match try parts[i].split_once("/") {
+            .Ok(split) => hidden.push("<hidden>/${split.after}"),
+            .Err(_) => hidden.push("<hidden>"),
+        }
+    }
+    hidden
+}

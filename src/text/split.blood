@@ -1,0 +1,58 @@
+namespace plasmagram
+
+/// The longest text that fits into one message. Telegram counts in UTF-16 units, so an emoji counts
+/// as two or more.
+pub const MESSAGE_LIMIT: u64 = 4096
+
+/// Cuts a text into parts that each fit into one message. Cuts after a line break if it can, else
+/// after a space, else between two characters. Nothing is lost: the parts together are the text.
+///
+/// Meant for plain text. In HTML or Markdown a cut can fall inside a tag.
+pub fn split_text(text: str) -> Vec<str> { split_text_at(text, MESSAGE_LIMIT) }
+
+/// Like `split_text`, with a limit of your own, such as 1024 for a caption. A character that is
+/// longer than the limit becomes a part of its own.
+pub fn split_text_at(text: str, limit: u64) -> Vec<str> {
+    let parts: Vec<str> = []
+    let start: u64 = 0
+    while start < text.len() {
+        let end = end_of_part(text, start, limit)
+        parts.push(text[start..end].clone())
+        start = end
+    }
+    parts
+}
+
+/// Where the part that starts at `start` ends. Always after at least one character.
+priv fn end_of_part(text: str, start: u64, limit: u64) -> u64 {
+    let after_line: Option<u64> = .None
+    let after_space: Option<u64> = .None
+    let at = start
+    let units: u64 = 0
+    while at < text.len() {
+        let size = std.text.decode_char(text, at).len
+        // Characters of four bytes are the ones that take two units.
+        units += if size == 4 { 2 } else { 1 }
+        if units > limit {
+            let end = after_line ?? after_space ?? at
+            return if end == start { at + size } else { end }
+        }
+        let sign = text.byte(at)
+        at += size
+        if sign == '\n' { after_line = .Some(at) }
+        if sign == ' ' { after_space = .Some(at) }
+    }
+    text.len()
+}
+
+/// Sends a text of any length, as several messages if it has to. Gives back the messages sent.
+///
+/// When a call fails, the messages before it stay in the chat.
+pub fn Telegram.send_long_message(chat_id: ChatId, text: str) -> Vec<Message> needs { Telegram } fails { CallFailed } {
+    let sent: Vec<Message> = []
+    for part in split_text(text) {
+        // Telegram refuses messages without any visible character.
+        if part.trim() != "" { sent.push(Telegram.send_message(chat_id, part)?) }
+    }
+    sent
+}

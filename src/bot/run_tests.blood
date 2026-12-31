@@ -1,0 +1,61 @@
+namespace plasmagram
+
+test "run says what happens, and gives status 0 when the bot is halted" {
+    provide { Lab, KeptStderr, Robot.Live(RobotOptions { account: .Some(test_account()) }) } {
+        Script.add("getUpdates", .Answer(std.json.encode<Vec<Update>>([text_update(1)])))
+        Script.add("getUpdates", .Hang)
+        scope {
+            let running = fork { Robot.run<Broken>({ _ => .Err(Broken {}) }) }
+            std.tasks.sleep(std.time.millis(10)) ?? ()
+            Robot.halt()
+            assert std.tasks.Task.join(move running)? == 0
+        }
+        let lines = KeptLines.all()
+        assert lines.len() == 2
+        assert lines[0] == "Listening as @test_bot"
+        assert lines[1].starts_with("A handler failed: ")
+    }
+}
+
+test "run says that it cannot reach Telegram, and goes on" {
+    provide { Lab, KeptStderr, Robot.Live(RobotOptions { account: .Some(test_account()) }) } {
+        Script.add("getUpdates", .Drop)
+        Script.add("getUpdates", .Hang)
+        scope {
+            let running = fork { Robot.run<Broken>({ _ => .Ok(()) }) }
+            std.tasks.sleep(std.time.seconds(10)) ?? ()
+            Robot.halt()
+            assert std.tasks.Task.join(move running)? == 0
+        }
+        let lines = KeptLines.all()
+        assert lines.len() == 2
+        assert lines[1].ends_with("Trying again.")
+    }
+}
+
+test "run gives status 1 and says why when Telegram refuses the token" {
+    provide { Lab, KeptStderr, Robot.Live(RobotOptions {}) } {
+        Script.add("getMe", .Refuse { code: 401, retry_after: .None })
+        assert Robot.run<Broken>({ _ => .Ok(()) }) == 1
+        let lines = KeptLines.all()
+        assert lines.len() == 1
+        assert lines[0].starts_with("The bot stopped: ")
+    }
+}
+
+/// What a test wrote to stderr, line by line.
+priv shareable service KeptLines {
+    fn all() -> Vec<str>;
+}
+
+priv layer KeptStderr: std.sys.Stdio, KeptLines {
+    let lines: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    defer release_log(move lines)
+
+    fn eprintln(s: str) { lines.with_mutex { mut lines => lines.push(s.clone()) } }
+    fn all() -> Vec<str> { lines.with_mutex { lines => lines.clone() } }
+    fn read_in(mut into: std.bytes.Bytes) -> u64 { 0 }
+    fn write_out(bytes: [u8]) {}
+    fn write_err_bytes(bytes: [u8]) {}
+    fn is_tty(fd: i32) -> bool { false }
+}

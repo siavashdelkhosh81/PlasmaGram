@@ -1,0 +1,149 @@
+namespace plasmagram
+
+test "a value may look like the wrap around it" {
+    let wrapped = r#"{"data":{"data":42}}"#
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Shelf.Recorder("key", wrapped) } {
+        provide { Shelf.Wrapped(WrapOptions {}) } {
+            assert_json_equal(must(Shelf.read("key")?)?, r#"{"data":42}"#)?
+            Shelf.write("key", r#"{"data":42}"#)?
+            Shelf.erase("key")?
+        }
+        assert ShelfLog.steps() == ["read key", "write key $wrapped", "erase key"]
+    }
+}
+
+test "a wrapped shelf forgets old values" {
+    provide {
+        std.tasks.Tasks.Deterministic,
+        std.tasks.SimClock,
+        Shelf.InMemory(InMemoryOptions {}),
+        Shelf.Wrapped(WrapOptions { lifetime: .Some(std.time.millis(50)) }),
+    } {
+        assert Shelf.read("k")? == .None
+        Shelf.write("k", "42")?
+        assert Shelf.read("k")? == .Some("42")
+        std.tasks.sleep(std.time.millis(100)) ?? ()
+        assert Shelf.read("k")? == .None
+        Shelf.write("k", "42")?
+        assert Shelf.read("k")? == .Some("42")
+    }
+}
+
+test "an empty list of upgrades is refused" {
+    provide {
+        std.tasks.Tasks.Deterministic,
+        std.tasks.SimClock,
+        Shelf.InMemory(InMemoryOptions {}),
+        ShelfUpgrades.Nothing,
+    } {
+        assert (try start_upgrading()) is .Err(NoUpgrades {})
+    }
+}
+
+priv fn start_upgrading() needs { Shelf, ShelfUpgrades, std.sys.Clock } fails { NoUpgrades } {
+    provide { Shelf.Upgrading(WrapOptions {}) } {}
+}
+
+test "a missing value is not upgraded" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Shelf.InMemory(InMemoryOptions {}) } {
+        provide { ShelfUpgrades.NeverRun, Shelf.Upgrading(WrapOptions {}) } { assert Shelf.read("key")? == .None }
+    }
+}
+
+test "upgrades do not run for write and erase" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Shelf.Recorder("", "") } {
+        provide { ShelfUpgrades.NeverRun, Shelf.Upgrading(WrapOptions {}) } {
+            Shelf.write("key", "42")?
+            Shelf.erase("key")?
+        }
+        assert ShelfLog.steps() == [r#"write key {"data":42,"version":1}"#, "erase key"]
+    }
+}
+
+test "a value without a version gets every upgrade in order" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Shelf.Recorder("key", "0") } {
+        provide { ShelfUpgrades.Three, Shelf.Upgrading(WrapOptions {}) } {
+            assert Shelf.read("key")? == .Some("400")
+        }
+    }
+}
+
+test "a value gets only the upgrades after its version" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Shelf.Recorder("key", r#"{"data":5,"version":3}"#) } {
+        provide { ShelfUpgrades.Three, Shelf.Upgrading(WrapOptions {}) } {
+            assert Shelf.read("key")? == .Some("25")
+        }
+    }
+}
+
+test "a value of the last version stays as it is" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Shelf.Recorder("key", r#"{"data":42,"version":12}"#) } {
+        provide { ShelfUpgrades.Three, Shelf.Upgrading(WrapOptions {}) } {
+            assert Shelf.read("key")? == .Some("42")
+        }
+    }
+}
+
+test "a version without an upgrade of its own is fine" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Shelf.Recorder("key", r#"{"data":5,"version":8}"#) } {
+        provide { ShelfUpgrades.Three, Shelf.Upgrading(WrapOptions {}) } {
+            assert Shelf.read("key")? == .Some("25")
+        }
+    }
+}
+
+test "a lifetime and upgrades work together" {
+    let options = WrapOptions { lifetime: .Some(std.time.millis(50)) }
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Shelf.Recorder("k", "0") } {
+        provide { ShelfUpgrades.Three, Shelf.Upgrading(options) } {
+            assert Shelf.read("k")? == .Some("400")
+            Shelf.write("k", "42")?
+            assert Shelf.read("k")? == .Some("42")
+            std.tasks.sleep(std.time.millis(100)) ?? ()
+            assert Shelf.read("k")? == .None
+            Shelf.write("k", "42")?
+            assert Shelf.read("k")? == .Some("42")
+        }
+    }
+}
+
+layer ShelfUpgrades.Nothing: ShelfUpgrades {
+    fn versions() -> Vec<u64> { [] }
+    fn upgrade(value: str, to: u64) -> str { value.clone() }
+}
+
+layer ShelfUpgrades.NeverRun: ShelfUpgrades {
+    fn versions() -> Vec<u64> { [1] }
+    fn upgrade(value: str, to: u64) -> str {
+        assert false
+        value.clone()
+    }
+}
+
+/// The versions are out of order on purpose. The right order is add ten, double, square.
+layer ShelfUpgrades.Three: ShelfUpgrades {
+    fn versions() -> Vec<u64> { [3, 12, 1] }
+    fn upgrade(value: str, to: u64) -> str {
+        let number = std.text.parse_i64(value) ?? -1
+        match to {
+            1 => "${number + 10}",
+            3 => "${number * 2}",
+            12 => "${number * number}",
+            _ => "no such version",
+        }
+    }
+}
+
+test "an object of your own with a data field is not taken for the wrap" {
+    let own = r#"{"data":1,"name":"Ada"}"#
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Shelf.Recorder("key", own) } {
+        provide { Shelf.Wrapped(WrapOptions {}) } { assert_json_equal(must(Shelf.read("key")?)?, own)? }
+    }
+}
+
+test "a wrapped shelf refuses text that is not JSON" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Shelf.Recorder("", "") } {
+        provide { Shelf.Wrapped(WrapOptions {}) } { assert (try Shelf.write("key", "not json")) is .Err(_) }
+        assert ShelfLog.steps() == []
+    }
+}

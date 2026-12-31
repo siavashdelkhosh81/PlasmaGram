@@ -1,0 +1,17 @@
+namespace plasmagram
+
+test "a start link names the bot and the payload" {
+    assert test_account().start_link("ref_7-A")? == "https://t.me/test_bot?start=ref_7-A"
+    assert test_account().group_link("x")? == "https://t.me/test_bot?startgroup=x"
+}
+
+test "a payload that Telegram would refuse is refused first" {
+    assert (try test_account().start_link("a".repeat(64))).is_ok()
+    for payload in ["", "a b", "ü", "a&b=c", "a".repeat(65)] {
+        assert (try test_account().start_link(payload)) == .Err(.BadPayload(payload.clone()))
+    }
+}
+
+test "a bot without a username has no link" {
+    assert (try BotFullInfo { id: 1 }.start_link("x")) == .Err(.NoUsername)
+}

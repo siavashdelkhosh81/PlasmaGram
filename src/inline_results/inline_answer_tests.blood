@@ -1,0 +1,976 @@
+namespace plasmagram
+
+test "the article answer sends text" {
+    let answer = InlineAnswer.of_article("id", "title", InlineAnswer.say("text"))
+    answer.description = .Some("description")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"article","id":"id","title":"title","description":"description","input_message_content":{"message_text":"text"}}"##,
+    )?
+}
+
+test "the article answer sends location" {
+    let answer = InlineAnswer.of_article("id", "title", InputMessageContent.Location(InputLocationMessageContent { latitude: 83.0, longitude: 136.0, heading: .Some(1) }))
+    answer.description = .Some("description")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"article","id":"id","title":"title","description":"description","input_message_content":{"latitude":83.0,"longitude":136.0,"heading":1}}"##,
+    )?
+}
+
+test "the article answer sends venue" {
+    let answer = InlineAnswer.of_article("id", "title", InputMessageContent.Venue(InputVenueMessageContent { title: "Test Venue", latitude: 83.0, longitude: 136.0, address: "1 Test Venue", foursquare_id: .Some("test-foursquare-id") }))
+    answer.description = .Some("description")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"article","id":"id","title":"title","description":"description","input_message_content":{"title":"Test Venue","latitude":83.0,"longitude":136.0,"address":"1 Test Venue","foursquare_id":"test-foursquare-id"}}"##,
+    )?
+}
+
+test "the article answer sends contact" {
+    let answer = InlineAnswer.of_article("id", "title", InputMessageContent.Contact(InputContactMessageContent { first_name: "John", phone_number: "498963648018", last_name: .Some("Doe") }))
+    answer.description = .Some("description")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"article","id":"id","title":"title","description":"description","input_message_content":{"first_name":"John","phone_number":"498963648018","last_name":"Doe"}}"##,
+    )?
+}
+
+test "the article answer sends invoice" {
+    let answer = InlineAnswer.of_article("id", "title", InputMessageContent.Invoice(InputInvoiceMessageContent { title: "Invoice", description: "Invoice Description", payload: "Payload", provider_token: .Some("Token"), currency: "Currency", prices: [LabeledPrice { label: "Item 0", amount: 10 }], need_name: .Some(true) }))
+    answer.description = .Some("description")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"article","id":"id","title":"title","description":"description","input_message_content":{"title":"Invoice","description":"Invoice Description","payload":"Payload","provider_token":"Token","currency":"Currency","prices":[{"amount":10,"label":"Item 0"}],"need_name":true}}"##,
+    )?
+}
+
+test "the audio answer is built from its fields" {
+    let answer = InlineAnswer.of_audio("id", "title", "https://example.com/")
+    answer.caption = .Some("cap")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"audio","id":"id","title":"title","audio_url":"https://example.com/","caption":"cap"}"##,
+    )?
+}
+
+test "the audio answer takes a parsed link" {
+    let link_1 = http.url_text(http.parse_url("https://example.com/")?)
+    let answer = InlineAnswer.of_audio("id", "title", link_1)
+    answer.caption = .Some("cap")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"audio","id":"id","title":"title","audio_url":"https://example.com/","caption":"cap"}"##,
+    )?
+}
+
+test "the audio answer sends text" {
+    let answer = InlineAnswer.of_audio("id", "title", "https://example.com/")
+    answer.caption = .Some("cap")
+    let sent = answer.sending(InputMessageContent.Text(InputTextMessageContent { message_text: "#Text", parse_mode: .Some("Markdown") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"audio","id":"id","title":"title","audio_url":"https://example.com/","caption":"cap","input_message_content":{"message_text":"#Text","parse_mode":"Markdown"}}"##,
+    )?
+}
+
+test "the audio answer sends location" {
+    let answer = InlineAnswer.of_audio("id", "title", "https://example.com/")
+    answer.caption = .Some("cap")
+    let sent = answer.sending(InputMessageContent.Location(InputLocationMessageContent { latitude: 83.0, longitude: 136.0, heading: .Some(1) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"audio","id":"id","title":"title","audio_url":"https://example.com/","caption":"cap","input_message_content":{"latitude":83.0,"longitude":136.0,"heading":1}}"##,
+    )?
+}
+
+test "the audio answer sends venue" {
+    let answer = InlineAnswer.of_audio("id", "title", "https://example.com/")
+    answer.caption = .Some("cap")
+    let sent = answer.sending(InputMessageContent.Venue(InputVenueMessageContent { title: "Test Venue", latitude: 83.0, longitude: 136.0, address: "1 Test Venue", foursquare_id: .Some("test-foursquare-id") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"audio","id":"id","title":"title","audio_url":"https://example.com/","caption":"cap","input_message_content":{"title":"Test Venue","latitude":83.0,"longitude":136.0,"address":"1 Test Venue","foursquare_id":"test-foursquare-id"}}"##,
+    )?
+}
+
+test "the audio answer sends contact" {
+    let answer = InlineAnswer.of_audio("id", "title", "https://example.com/")
+    answer.caption = .Some("cap")
+    let sent = answer.sending(InputMessageContent.Contact(InputContactMessageContent { first_name: "John", phone_number: "498963648018", last_name: .Some("Doe") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"audio","id":"id","title":"title","audio_url":"https://example.com/","caption":"cap","input_message_content":{"first_name":"John","phone_number":"498963648018","last_name":"Doe"}}"##,
+    )?
+}
+
+test "the audio answer sends invoice" {
+    let answer = InlineAnswer.of_audio("id", "title", "https://example.com/")
+    answer.caption = .Some("cap")
+    let sent = answer.sending(InputMessageContent.Invoice(InputInvoiceMessageContent { title: "Invoice", description: "Invoice Description", payload: "Payload", provider_token: .Some("Token"), currency: "Currency", prices: [LabeledPrice { label: "Item 0", amount: 10 }], need_name: .Some(true) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"audio","id":"id","title":"title","audio_url":"https://example.com/","caption":"cap","input_message_content":{"title":"Invoice","description":"Invoice Description","payload":"Payload","provider_token":"Token","currency":"Currency","prices":[{"amount":10,"label":"Item 0"}],"need_name":true}}"##,
+    )?
+}
+
+test "the audio cached answer is built from its fields" {
+    let answer = InlineAnswer.of_cached_audio("id", "file_id")
+    answer.caption = .Some("my cached audio")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"audio","id":"id","audio_file_id":"file_id","caption":"my cached audio"}"##,
+    )?
+}
+
+test "the contact answer is built from its fields" {
+    let answer = InlineAnswer.of_contact("id", "phone", "first")
+    answer.last_name = .Some("last")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"contact","id":"id","phone_number":"phone","first_name":"first","last_name":"last"}"##,
+    )?
+}
+
+test "the contact answer sends text" {
+    let answer = InlineAnswer.of_contact("id", "phone", "first")
+    answer.last_name = .Some("last")
+    let sent = answer.sending(InputMessageContent.Text(InputTextMessageContent { message_text: "#Text", parse_mode: .Some("Markdown") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"contact","id":"id","phone_number":"phone","first_name":"first","last_name":"last","input_message_content":{"message_text":"#Text","parse_mode":"Markdown"}}"##,
+    )?
+}
+
+test "the contact answer sends location" {
+    let answer = InlineAnswer.of_contact("id", "phone", "first")
+    answer.last_name = .Some("last")
+    let sent = answer.sending(InputMessageContent.Location(InputLocationMessageContent { latitude: 83.0, longitude: 136.0, heading: .Some(1) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"contact","id":"id","phone_number":"phone","first_name":"first","last_name":"last","input_message_content":{"latitude":83.0,"longitude":136.0,"heading":1}}"##,
+    )?
+}
+
+test "the contact answer sends venue" {
+    let answer = InlineAnswer.of_contact("id", "phone", "first")
+    answer.last_name = .Some("last")
+    let sent = answer.sending(InputMessageContent.Venue(InputVenueMessageContent { title: "Test Venue", latitude: 83.0, longitude: 136.0, address: "1 Test Venue", foursquare_id: .Some("test-foursquare-id") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"contact","id":"id","phone_number":"phone","first_name":"first","last_name":"last","input_message_content":{"title":"Test Venue","latitude":83.0,"longitude":136.0,"address":"1 Test Venue","foursquare_id":"test-foursquare-id"}}"##,
+    )?
+}
+
+test "the contact answer sends contact" {
+    let answer = InlineAnswer.of_contact("id", "phone", "first")
+    answer.last_name = .Some("last")
+    let sent = answer.sending(InputMessageContent.Contact(InputContactMessageContent { first_name: "John", phone_number: "498963648018", last_name: .Some("Doe") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"contact","id":"id","phone_number":"phone","first_name":"first","last_name":"last","input_message_content":{"first_name":"John","phone_number":"498963648018","last_name":"Doe"}}"##,
+    )?
+}
+
+test "the contact answer sends invoice" {
+    let answer = InlineAnswer.of_contact("id", "phone", "first")
+    answer.last_name = .Some("last")
+    let sent = answer.sending(InputMessageContent.Invoice(InputInvoiceMessageContent { title: "Invoice", description: "Invoice Description", payload: "Payload", provider_token: .Some("Token"), currency: "Currency", prices: [LabeledPrice { label: "Item 0", amount: 10 }], need_name: .Some(true) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"contact","id":"id","phone_number":"phone","first_name":"first","last_name":"last","input_message_content":{"title":"Invoice","description":"Invoice Description","payload":"Payload","provider_token":"Token","currency":"Currency","prices":[{"amount":10,"label":"Item 0"}],"need_name":true}}"##,
+    )?
+}
+
+test "the document pdf answer is built from its fields" {
+    let answer = InlineAnswer.of_pdf("id", "title", "https://example.com/")
+    answer.caption = .Some("captain")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"document","mime_type":"application/pdf","id":"id","title":"title","document_url":"https://example.com/","caption":"captain"}"##,
+    )?
+}
+
+test "the document pdf answer takes a parsed link" {
+    let link_1 = http.url_text(http.parse_url("https://example.com/")?)
+    let answer = InlineAnswer.of_pdf("id", "title", link_1)
+    answer.caption = .Some("morgan")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"document","mime_type":"application/pdf","id":"id","title":"title","document_url":"https://example.com/","caption":"morgan"}"##,
+    )?
+}
+
+test "the document pdf answer sends text" {
+    let answer = InlineAnswer.of_pdf("id", "title", "https://example.com/")
+    answer.caption = .Some("captain")
+    let sent = answer.sending(InputMessageContent.Text(InputTextMessageContent { message_text: "#Text", parse_mode: .Some("Markdown") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"document","mime_type":"application/pdf","id":"id","title":"title","document_url":"https://example.com/","caption":"captain","input_message_content":{"message_text":"#Text","parse_mode":"Markdown"}}"##,
+    )?
+}
+
+test "the document pdf answer sends location" {
+    let answer = InlineAnswer.of_pdf("id", "title", "https://example.com/")
+    answer.caption = .Some("captain")
+    let sent = answer.sending(InputMessageContent.Location(InputLocationMessageContent { latitude: 83.0, longitude: 136.0, heading: .Some(1) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"document","mime_type":"application/pdf","id":"id","title":"title","document_url":"https://example.com/","caption":"captain","input_message_content":{"latitude":83.0,"longitude":136.0,"heading":1}}"##,
+    )?
+}
+
+test "the document pdf answer sends venue" {
+    let answer = InlineAnswer.of_pdf("id", "title", "https://example.com/")
+    answer.caption = .Some("captain")
+    let sent = answer.sending(InputMessageContent.Venue(InputVenueMessageContent { title: "Test Venue", latitude: 83.0, longitude: 136.0, address: "1 Test Venue", foursquare_id: .Some("test-foursquare-id") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"document","mime_type":"application/pdf","id":"id","title":"title","document_url":"https://example.com/","caption":"captain","input_message_content":{"title":"Test Venue","latitude":83.0,"longitude":136.0,"address":"1 Test Venue","foursquare_id":"test-foursquare-id"}}"##,
+    )?
+}
+
+test "the document pdf answer sends contact" {
+    let answer = InlineAnswer.of_pdf("id", "title", "https://example.com/")
+    answer.caption = .Some("captain")
+    let sent = answer.sending(InputMessageContent.Contact(InputContactMessageContent { first_name: "John", phone_number: "498963648018", last_name: .Some("Doe") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"document","mime_type":"application/pdf","id":"id","title":"title","document_url":"https://example.com/","caption":"captain","input_message_content":{"first_name":"John","phone_number":"498963648018","last_name":"Doe"}}"##,
+    )?
+}
+
+test "the document pdf answer sends invoice" {
+    let answer = InlineAnswer.of_pdf("id", "title", "https://example.com/")
+    answer.caption = .Some("captain")
+    let sent = answer.sending(InputMessageContent.Invoice(InputInvoiceMessageContent { title: "Invoice", description: "Invoice Description", payload: "Payload", provider_token: .Some("Token"), currency: "Currency", prices: [LabeledPrice { label: "Item 0", amount: 10 }], need_name: .Some(true) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"document","mime_type":"application/pdf","id":"id","title":"title","document_url":"https://example.com/","caption":"captain","input_message_content":{"title":"Invoice","description":"Invoice Description","payload":"Payload","provider_token":"Token","currency":"Currency","prices":[{"amount":10,"label":"Item 0"}],"need_name":true}}"##,
+    )?
+}
+
+test "the document zip answer is built from its fields" {
+    let answer = InlineAnswer.of_zip("id", "title", "https://example.com/")
+    answer.caption = .Some("captain")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"document","mime_type":"application/zip","id":"id","title":"title","document_url":"https://example.com/","caption":"captain"}"##,
+    )?
+}
+
+test "the document zip answer takes a parsed link" {
+    let link_1 = http.url_text(http.parse_url("https://example.com/")?)
+    let answer = InlineAnswer.of_zip("id", "title", link_1)
+    answer.caption = .Some("morgan")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"document","mime_type":"application/zip","id":"id","title":"title","document_url":"https://example.com/","caption":"morgan"}"##,
+    )?
+}
+
+test "the document zip answer sends text" {
+    let answer = InlineAnswer.of_zip("id", "title", "https://example.com/")
+    answer.caption = .Some("captain")
+    let sent = answer.sending(InputMessageContent.Text(InputTextMessageContent { message_text: "#Text", parse_mode: .Some("Markdown") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"document","mime_type":"application/zip","id":"id","title":"title","document_url":"https://example.com/","caption":"captain","input_message_content":{"message_text":"#Text","parse_mode":"Markdown"}}"##,
+    )?
+}
+
+test "the document zip answer sends location" {
+    let answer = InlineAnswer.of_zip("id", "title", "https://example.com/")
+    answer.caption = .Some("captain")
+    let sent = answer.sending(InputMessageContent.Location(InputLocationMessageContent { latitude: 83.0, longitude: 136.0, heading: .Some(1) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"document","mime_type":"application/zip","id":"id","title":"title","document_url":"https://example.com/","caption":"captain","input_message_content":{"latitude":83.0,"longitude":136.0,"heading":1}}"##,
+    )?
+}
+
+test "the document zip answer sends venue" {
+    let answer = InlineAnswer.of_zip("id", "title", "https://example.com/")
+    answer.caption = .Some("captain")
+    let sent = answer.sending(InputMessageContent.Venue(InputVenueMessageContent { title: "Test Venue", latitude: 83.0, longitude: 136.0, address: "1 Test Venue", foursquare_id: .Some("test-foursquare-id") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"document","mime_type":"application/zip","id":"id","title":"title","document_url":"https://example.com/","caption":"captain","input_message_content":{"title":"Test Venue","latitude":83.0,"longitude":136.0,"address":"1 Test Venue","foursquare_id":"test-foursquare-id"}}"##,
+    )?
+}
+
+test "the document zip answer sends contact" {
+    let answer = InlineAnswer.of_zip("id", "title", "https://example.com/")
+    answer.caption = .Some("captain")
+    let sent = answer.sending(InputMessageContent.Contact(InputContactMessageContent { first_name: "John", phone_number: "498963648018", last_name: .Some("Doe") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"document","mime_type":"application/zip","id":"id","title":"title","document_url":"https://example.com/","caption":"captain","input_message_content":{"first_name":"John","phone_number":"498963648018","last_name":"Doe"}}"##,
+    )?
+}
+
+test "the document zip answer sends invoice" {
+    let answer = InlineAnswer.of_zip("id", "title", "https://example.com/")
+    answer.caption = .Some("captain")
+    let sent = answer.sending(InputMessageContent.Invoice(InputInvoiceMessageContent { title: "Invoice", description: "Invoice Description", payload: "Payload", provider_token: .Some("Token"), currency: "Currency", prices: [LabeledPrice { label: "Item 0", amount: 10 }], need_name: .Some(true) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"document","mime_type":"application/zip","id":"id","title":"title","document_url":"https://example.com/","caption":"captain","input_message_content":{"title":"Invoice","description":"Invoice Description","payload":"Payload","provider_token":"Token","currency":"Currency","prices":[{"amount":10,"label":"Item 0"}],"need_name":true}}"##,
+    )?
+}
+
+test "the document cached answer is built from its fields" {
+    let answer = InlineAnswer.of_cached_document("id", "title", "file_id")
+    answer.caption = .Some("c")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"document","id":"id","title":"title","document_file_id":"file_id","caption":"c"}"##,
+    )?
+}
+
+test "the game answer is built from its fields" {
+    let answer = InlineAnswer.of_game("id", "game")
+    answer.reply_markup = .Some(InlineKeyboardMarkup { inline_keyboard: [] })
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"game","id":"id","game_short_name":"game","reply_markup":{"inline_keyboard":[]}}"##,
+    )?
+}
+
+test "the gif answer is built from its fields" {
+    let answer = InlineAnswer.of_gif("id", "https://example.com/", "https://example.com/thumb")
+    answer.caption = .Some("It's pronounced GIF.")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"gif","id":"id","gif_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"It's pronounced GIF."}"##,
+    )?
+}
+
+test "the gif answer takes a parsed link" {
+    let link_1 = http.url_text(http.parse_url("https://example.com/")?)
+    let link_2 = http.url_text(http.parse_url("https://example.com/thumb")?)
+    let answer = InlineAnswer.of_gif("id", link_1, link_2)
+    answer.caption = .Some("It's pronounced GIF.")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"gif","id":"id","gif_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"It's pronounced GIF."}"##,
+    )?
+}
+
+test "the gif answer sends text" {
+    let answer = InlineAnswer.of_gif("id", "https://example.com/", "https://example.com/thumb")
+    answer.caption = .Some("It's pronounced GIF.")
+    let sent = answer.sending(InputMessageContent.Text(InputTextMessageContent { message_text: "#Text", parse_mode: .Some("Markdown") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"gif","id":"id","gif_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"It's pronounced GIF.","input_message_content":{"message_text":"#Text","parse_mode":"Markdown"}}"##,
+    )?
+}
+
+test "the gif answer sends location" {
+    let answer = InlineAnswer.of_gif("id", "https://example.com/", "https://example.com/thumb")
+    answer.caption = .Some("It's pronounced GIF.")
+    let sent = answer.sending(InputMessageContent.Location(InputLocationMessageContent { latitude: 83.0, longitude: 136.0, heading: .Some(1) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"gif","id":"id","gif_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"It's pronounced GIF.","input_message_content":{"latitude":83.0,"longitude":136.0,"heading":1}}"##,
+    )?
+}
+
+test "the gif answer sends venue" {
+    let answer = InlineAnswer.of_gif("id", "https://example.com/", "https://example.com/thumb")
+    answer.caption = .Some("It's pronounced GIF.")
+    let sent = answer.sending(InputMessageContent.Venue(InputVenueMessageContent { title: "Test Venue", latitude: 83.0, longitude: 136.0, address: "1 Test Venue", foursquare_id: .Some("test-foursquare-id") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"gif","id":"id","gif_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"It's pronounced GIF.","input_message_content":{"title":"Test Venue","latitude":83.0,"longitude":136.0,"address":"1 Test Venue","foursquare_id":"test-foursquare-id"}}"##,
+    )?
+}
+
+test "the gif answer sends contact" {
+    let answer = InlineAnswer.of_gif("id", "https://example.com/", "https://example.com/thumb")
+    answer.caption = .Some("It's pronounced GIF.")
+    let sent = answer.sending(InputMessageContent.Contact(InputContactMessageContent { first_name: "John", phone_number: "498963648018", last_name: .Some("Doe") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"gif","id":"id","gif_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"It's pronounced GIF.","input_message_content":{"first_name":"John","phone_number":"498963648018","last_name":"Doe"}}"##,
+    )?
+}
+
+test "the gif answer sends invoice" {
+    let answer = InlineAnswer.of_gif("id", "https://example.com/", "https://example.com/thumb")
+    answer.caption = .Some("It's pronounced GIF.")
+    let sent = answer.sending(InputMessageContent.Invoice(InputInvoiceMessageContent { title: "Invoice", description: "Invoice Description", payload: "Payload", provider_token: .Some("Token"), currency: "Currency", prices: [LabeledPrice { label: "Item 0", amount: 10 }], need_name: .Some(true) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"gif","id":"id","gif_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"It's pronounced GIF.","input_message_content":{"title":"Invoice","description":"Invoice Description","payload":"Payload","provider_token":"Token","currency":"Currency","prices":[{"amount":10,"label":"Item 0"}],"need_name":true}}"##,
+    )?
+}
+
+test "the gif cached answer is built from its fields" {
+    let answer = InlineAnswer.of_cached_gif("id", "file_id")
+    answer.caption = .Some("cappy")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"gif","id":"id","gif_file_id":"file_id","caption":"cappy"}"##,
+    )?
+}
+
+test "the location answer is built from its fields" {
+    let answer = InlineAnswer.of_location("id", "title", 54.0, 10.0)
+    answer.horizontal_accuracy = .Some(3.0)
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"location","id":"id","title":"title","latitude":54.0,"longitude":10.0,"horizontal_accuracy":3.0}"##,
+    )?
+}
+
+test "the location answer sends text" {
+    let answer = InlineAnswer.of_location("id", "title", 54.0, 10.0)
+    answer.horizontal_accuracy = .Some(3.0)
+    let sent = answer.sending(InputMessageContent.Text(InputTextMessageContent { message_text: "#Text", parse_mode: .Some("Markdown") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"location","id":"id","title":"title","latitude":54.0,"longitude":10.0,"horizontal_accuracy":3.0,"input_message_content":{"message_text":"#Text","parse_mode":"Markdown"}}"##,
+    )?
+}
+
+test "the location answer sends location" {
+    let answer = InlineAnswer.of_location("id", "title", 54.0, 10.0)
+    answer.horizontal_accuracy = .Some(3.0)
+    let sent = answer.sending(InputMessageContent.Location(InputLocationMessageContent { latitude: 83.0, longitude: 136.0, heading: .Some(1) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"location","id":"id","title":"title","latitude":54.0,"longitude":10.0,"horizontal_accuracy":3.0,"input_message_content":{"latitude":83.0,"longitude":136.0,"heading":1}}"##,
+    )?
+}
+
+test "the location answer sends venue" {
+    let answer = InlineAnswer.of_location("id", "title", 54.0, 10.0)
+    answer.horizontal_accuracy = .Some(3.0)
+    let sent = answer.sending(InputMessageContent.Venue(InputVenueMessageContent { title: "Test Venue", latitude: 83.0, longitude: 136.0, address: "1 Test Venue", foursquare_id: .Some("test-foursquare-id") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"location","id":"id","title":"title","latitude":54.0,"longitude":10.0,"horizontal_accuracy":3.0,"input_message_content":{"title":"Test Venue","latitude":83.0,"longitude":136.0,"address":"1 Test Venue","foursquare_id":"test-foursquare-id"}}"##,
+    )?
+}
+
+test "the location answer sends contact" {
+    let answer = InlineAnswer.of_location("id", "title", 54.0, 10.0)
+    answer.horizontal_accuracy = .Some(3.0)
+    let sent = answer.sending(InputMessageContent.Contact(InputContactMessageContent { first_name: "John", phone_number: "498963648018", last_name: .Some("Doe") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"location","id":"id","title":"title","latitude":54.0,"longitude":10.0,"horizontal_accuracy":3.0,"input_message_content":{"first_name":"John","phone_number":"498963648018","last_name":"Doe"}}"##,
+    )?
+}
+
+test "the location answer sends invoice" {
+    let answer = InlineAnswer.of_location("id", "title", 54.0, 10.0)
+    answer.horizontal_accuracy = .Some(3.0)
+    let sent = answer.sending(InputMessageContent.Invoice(InputInvoiceMessageContent { title: "Invoice", description: "Invoice Description", payload: "Payload", provider_token: .Some("Token"), currency: "Currency", prices: [LabeledPrice { label: "Item 0", amount: 10 }], need_name: .Some(true) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"location","id":"id","title":"title","latitude":54.0,"longitude":10.0,"horizontal_accuracy":3.0,"input_message_content":{"title":"Invoice","description":"Invoice Description","payload":"Payload","provider_token":"Token","currency":"Currency","prices":[{"amount":10,"label":"Item 0"}],"need_name":true}}"##,
+    )?
+}
+
+test "the mpeg4 gif answer is built from its fields" {
+    let answer = InlineAnswer.of_mpeg4_gif("id", "https://example.com/", "https://example.com/thumb")
+    answer.caption = .Some("cap")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"mpeg4_gif","id":"id","mpeg4_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"cap"}"##,
+    )?
+}
+
+test "the mpeg4 gif answer takes a parsed link" {
+    let link_1 = http.url_text(http.parse_url("https://example.com/")?)
+    let link_2 = http.url_text(http.parse_url("https://example.com/thumb")?)
+    let answer = InlineAnswer.of_mpeg4_gif("id", link_1, link_2)
+    answer.caption = .Some("cap")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"mpeg4_gif","id":"id","mpeg4_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"cap"}"##,
+    )?
+}
+
+test "the mpeg4 gif answer sends text" {
+    let answer = InlineAnswer.of_mpeg4_gif("id", "https://example.com/", "https://example.com/thumb")
+    answer.caption = .Some("cap")
+    let sent = answer.sending(InputMessageContent.Text(InputTextMessageContent { message_text: "#Text", parse_mode: .Some("Markdown") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"mpeg4_gif","id":"id","mpeg4_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"cap","input_message_content":{"message_text":"#Text","parse_mode":"Markdown"}}"##,
+    )?
+}
+
+test "the mpeg4 gif answer sends location" {
+    let answer = InlineAnswer.of_mpeg4_gif("id", "https://example.com/", "https://example.com/thumb")
+    answer.caption = .Some("cap")
+    let sent = answer.sending(InputMessageContent.Location(InputLocationMessageContent { latitude: 83.0, longitude: 136.0, heading: .Some(1) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"mpeg4_gif","id":"id","mpeg4_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"cap","input_message_content":{"latitude":83.0,"longitude":136.0,"heading":1}}"##,
+    )?
+}
+
+test "the mpeg4 gif answer sends venue" {
+    let answer = InlineAnswer.of_mpeg4_gif("id", "https://example.com/", "https://example.com/thumb")
+    answer.caption = .Some("cap")
+    let sent = answer.sending(InputMessageContent.Venue(InputVenueMessageContent { title: "Test Venue", latitude: 83.0, longitude: 136.0, address: "1 Test Venue", foursquare_id: .Some("test-foursquare-id") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"mpeg4_gif","id":"id","mpeg4_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"cap","input_message_content":{"title":"Test Venue","latitude":83.0,"longitude":136.0,"address":"1 Test Venue","foursquare_id":"test-foursquare-id"}}"##,
+    )?
+}
+
+test "the mpeg4 gif answer sends contact" {
+    let answer = InlineAnswer.of_mpeg4_gif("id", "https://example.com/", "https://example.com/thumb")
+    answer.caption = .Some("cap")
+    let sent = answer.sending(InputMessageContent.Contact(InputContactMessageContent { first_name: "John", phone_number: "498963648018", last_name: .Some("Doe") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"mpeg4_gif","id":"id","mpeg4_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"cap","input_message_content":{"first_name":"John","phone_number":"498963648018","last_name":"Doe"}}"##,
+    )?
+}
+
+test "the mpeg4 gif answer sends invoice" {
+    let answer = InlineAnswer.of_mpeg4_gif("id", "https://example.com/", "https://example.com/thumb")
+    answer.caption = .Some("cap")
+    let sent = answer.sending(InputMessageContent.Invoice(InputInvoiceMessageContent { title: "Invoice", description: "Invoice Description", payload: "Payload", provider_token: .Some("Token"), currency: "Currency", prices: [LabeledPrice { label: "Item 0", amount: 10 }], need_name: .Some(true) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"mpeg4_gif","id":"id","mpeg4_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"cap","input_message_content":{"title":"Invoice","description":"Invoice Description","payload":"Payload","provider_token":"Token","currency":"Currency","prices":[{"amount":10,"label":"Item 0"}],"need_name":true}}"##,
+    )?
+}
+
+test "the mpeg4 gif cached answer is built from its fields" {
+    let answer = InlineAnswer.of_cached_mpeg4_gif("id", "file_id")
+    answer.title = .Some("title")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"mpeg4_gif","id":"id","mpeg4_file_id":"file_id","title":"title"}"##,
+    )?
+}
+
+test "the photo answer uses the photo as its thumbnail" {
+    let answer = InlineAnswer.of_photo("id", "https://example.com/")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"photo","id":"id","photo_url":"https://example.com/","thumbnail_url":"https://example.com/"}"##,
+    )?
+}
+
+test "the photo answer takes a parsed link" {
+    let link_1 = http.url_text(http.parse_url("https://example.com/")?)
+    let answer = InlineAnswer.of_photo("id", link_1)
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"photo","id":"id","photo_url":"https://example.com/","thumbnail_url":"https://example.com/"}"##,
+    )?
+}
+
+test "a photo answer with a caption uses the photo as its thumbnail too" {
+    let answer = InlineAnswer.of_photo("id", "https://example.com/")
+    answer.caption = .Some("cap")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"photo","id":"id","photo_url":"https://example.com/","thumbnail_url":"https://example.com/","caption":"cap"}"##,
+    )?
+}
+
+test "the photo answer keeps its own thumbnail" {
+    let answer = InlineAnswer.of_photo("id", "https://example.com/")
+    answer.thumbnail_url = "https://example.com/thumb"
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"photo","id":"id","photo_url":"https://example.com/","thumbnail_url":"https://example.com/thumb"}"##,
+    )?
+}
+
+test "the photo answer sends text" {
+    let answer = InlineAnswer.of_photo("id", "https://example.com/")
+    let sent = answer.sending(InputMessageContent.Text(InputTextMessageContent { message_text: "#Text", parse_mode: .Some("Markdown") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"photo","id":"id","photo_url":"https://example.com/","thumbnail_url":"https://example.com/","input_message_content":{"message_text":"#Text","parse_mode":"Markdown"}}"##,
+    )?
+}
+
+test "the photo answer sends location" {
+    let answer = InlineAnswer.of_photo("id", "https://example.com/")
+    let sent = answer.sending(InputMessageContent.Location(InputLocationMessageContent { latitude: 83.0, longitude: 136.0, heading: .Some(1) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"photo","id":"id","photo_url":"https://example.com/","thumbnail_url":"https://example.com/","input_message_content":{"latitude":83.0,"longitude":136.0,"heading":1}}"##,
+    )?
+}
+
+test "the photo answer sends venue" {
+    let answer = InlineAnswer.of_photo("id", "https://example.com/")
+    let sent = answer.sending(InputMessageContent.Venue(InputVenueMessageContent { title: "Test Venue", latitude: 83.0, longitude: 136.0, address: "1 Test Venue", foursquare_id: .Some("test-foursquare-id") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"photo","id":"id","photo_url":"https://example.com/","thumbnail_url":"https://example.com/","input_message_content":{"title":"Test Venue","latitude":83.0,"longitude":136.0,"address":"1 Test Venue","foursquare_id":"test-foursquare-id"}}"##,
+    )?
+}
+
+test "the photo answer sends contact" {
+    let answer = InlineAnswer.of_photo("id", "https://example.com/")
+    let sent = answer.sending(InputMessageContent.Contact(InputContactMessageContent { first_name: "John", phone_number: "498963648018", last_name: .Some("Doe") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"photo","id":"id","photo_url":"https://example.com/","thumbnail_url":"https://example.com/","input_message_content":{"first_name":"John","phone_number":"498963648018","last_name":"Doe"}}"##,
+    )?
+}
+
+test "the photo answer sends invoice" {
+    let answer = InlineAnswer.of_photo("id", "https://example.com/")
+    let sent = answer.sending(InputMessageContent.Invoice(InputInvoiceMessageContent { title: "Invoice", description: "Invoice Description", payload: "Payload", provider_token: .Some("Token"), currency: "Currency", prices: [LabeledPrice { label: "Item 0", amount: 10 }], need_name: .Some(true) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"photo","id":"id","photo_url":"https://example.com/","thumbnail_url":"https://example.com/","input_message_content":{"title":"Invoice","description":"Invoice Description","payload":"Payload","provider_token":"Token","currency":"Currency","prices":[{"amount":10,"label":"Item 0"}],"need_name":true}}"##,
+    )?
+}
+
+test "the photo cached answer is built from its fields" {
+    let answer = InlineAnswer.of_cached_photo("id", "file_id")
+    answer.caption = .Some("#pic")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"photo","id":"id","photo_file_id":"file_id","caption":"#pic"}"##,
+    )?
+}
+
+test "the sticker cached answer is built from its fields" {
+    let answer = InlineAnswer.of_cached_sticker("id", "file_id")
+    answer.reply_markup = .Some(InlineKeyboardMarkup { inline_keyboard: [] })
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"sticker","id":"id","sticker_file_id":"file_id","reply_markup":{"inline_keyboard":[]}}"##,
+    )?
+}
+
+test "the sticker cached answer sends text" {
+    let answer = InlineAnswer.of_cached_sticker("id", "file_id")
+    answer.reply_markup = .Some(InlineKeyboardMarkup { inline_keyboard: [] })
+    let sent = answer.sending(InputMessageContent.Text(InputTextMessageContent { message_text: "#Text", parse_mode: .Some("Markdown") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"sticker","id":"id","sticker_file_id":"file_id","reply_markup":{"inline_keyboard":[]},"input_message_content":{"message_text":"#Text","parse_mode":"Markdown"}}"##,
+    )?
+}
+
+test "the sticker cached answer sends location" {
+    let answer = InlineAnswer.of_cached_sticker("id", "file_id")
+    answer.reply_markup = .Some(InlineKeyboardMarkup { inline_keyboard: [] })
+    let sent = answer.sending(InputMessageContent.Location(InputLocationMessageContent { latitude: 83.0, longitude: 136.0, heading: .Some(1) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"sticker","id":"id","sticker_file_id":"file_id","reply_markup":{"inline_keyboard":[]},"input_message_content":{"latitude":83.0,"longitude":136.0,"heading":1}}"##,
+    )?
+}
+
+test "the sticker cached answer sends venue" {
+    let answer = InlineAnswer.of_cached_sticker("id", "file_id")
+    answer.reply_markup = .Some(InlineKeyboardMarkup { inline_keyboard: [] })
+    let sent = answer.sending(InputMessageContent.Venue(InputVenueMessageContent { title: "Test Venue", latitude: 83.0, longitude: 136.0, address: "1 Test Venue", foursquare_id: .Some("test-foursquare-id") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"sticker","id":"id","sticker_file_id":"file_id","reply_markup":{"inline_keyboard":[]},"input_message_content":{"title":"Test Venue","latitude":83.0,"longitude":136.0,"address":"1 Test Venue","foursquare_id":"test-foursquare-id"}}"##,
+    )?
+}
+
+test "the sticker cached answer sends contact" {
+    let answer = InlineAnswer.of_cached_sticker("id", "file_id")
+    answer.reply_markup = .Some(InlineKeyboardMarkup { inline_keyboard: [] })
+    let sent = answer.sending(InputMessageContent.Contact(InputContactMessageContent { first_name: "John", phone_number: "498963648018", last_name: .Some("Doe") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"sticker","id":"id","sticker_file_id":"file_id","reply_markup":{"inline_keyboard":[]},"input_message_content":{"first_name":"John","phone_number":"498963648018","last_name":"Doe"}}"##,
+    )?
+}
+
+test "the sticker cached answer sends invoice" {
+    let answer = InlineAnswer.of_cached_sticker("id", "file_id")
+    answer.reply_markup = .Some(InlineKeyboardMarkup { inline_keyboard: [] })
+    let sent = answer.sending(InputMessageContent.Invoice(InputInvoiceMessageContent { title: "Invoice", description: "Invoice Description", payload: "Payload", provider_token: .Some("Token"), currency: "Currency", prices: [LabeledPrice { label: "Item 0", amount: 10 }], need_name: .Some(true) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"sticker","id":"id","sticker_file_id":"file_id","reply_markup":{"inline_keyboard":[]},"input_message_content":{"title":"Invoice","description":"Invoice Description","payload":"Payload","provider_token":"Token","currency":"Currency","prices":[{"amount":10,"label":"Item 0"}],"need_name":true}}"##,
+    )?
+}
+
+test "the venue answer is built from its fields" {
+    let answer = InlineAnswer.of_venue("id", "Test HQ", 54.0, 10.0, "Test Street 1")
+    answer.reply_markup = .Some(InlineKeyboardMarkup { inline_keyboard: [] })
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"venue","id":"id","title":"Test HQ","latitude":54.0,"longitude":10.0,"address":"Test Street 1","reply_markup":{"inline_keyboard":[]}}"##,
+    )?
+}
+
+test "the venue answer sends text" {
+    let answer = InlineAnswer.of_venue("id", "Test HQ", 54.0, 10.0, "Test Street 1")
+    answer.reply_markup = .Some(InlineKeyboardMarkup { inline_keyboard: [] })
+    let sent = answer.sending(InputMessageContent.Text(InputTextMessageContent { message_text: "#Text", parse_mode: .Some("Markdown") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"venue","id":"id","title":"Test HQ","latitude":54.0,"longitude":10.0,"address":"Test Street 1","reply_markup":{"inline_keyboard":[]},"input_message_content":{"message_text":"#Text","parse_mode":"Markdown"}}"##,
+    )?
+}
+
+test "the venue answer sends location" {
+    let answer = InlineAnswer.of_venue("id", "Test HQ", 54.0, 10.0, "Test Street 1")
+    answer.reply_markup = .Some(InlineKeyboardMarkup { inline_keyboard: [] })
+    let sent = answer.sending(InputMessageContent.Location(InputLocationMessageContent { latitude: 83.0, longitude: 136.0, heading: .Some(1) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"venue","id":"id","title":"Test HQ","latitude":54.0,"longitude":10.0,"address":"Test Street 1","reply_markup":{"inline_keyboard":[]},"input_message_content":{"latitude":83.0,"longitude":136.0,"heading":1}}"##,
+    )?
+}
+
+test "the venue answer sends venue" {
+    let answer = InlineAnswer.of_venue("id", "Test HQ", 54.0, 10.0, "Test Street 1")
+    answer.reply_markup = .Some(InlineKeyboardMarkup { inline_keyboard: [] })
+    let sent = answer.sending(InputMessageContent.Venue(InputVenueMessageContent { title: "Test Venue", latitude: 83.0, longitude: 136.0, address: "1 Test Venue", foursquare_id: .Some("test-foursquare-id") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"venue","id":"id","title":"Test HQ","latitude":54.0,"longitude":10.0,"address":"Test Street 1","reply_markup":{"inline_keyboard":[]},"input_message_content":{"title":"Test Venue","latitude":83.0,"longitude":136.0,"address":"1 Test Venue","foursquare_id":"test-foursquare-id"}}"##,
+    )?
+}
+
+test "the venue answer sends contact" {
+    let answer = InlineAnswer.of_venue("id", "Test HQ", 54.0, 10.0, "Test Street 1")
+    answer.reply_markup = .Some(InlineKeyboardMarkup { inline_keyboard: [] })
+    let sent = answer.sending(InputMessageContent.Contact(InputContactMessageContent { first_name: "John", phone_number: "498963648018", last_name: .Some("Doe") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"venue","id":"id","title":"Test HQ","latitude":54.0,"longitude":10.0,"address":"Test Street 1","reply_markup":{"inline_keyboard":[]},"input_message_content":{"first_name":"John","phone_number":"498963648018","last_name":"Doe"}}"##,
+    )?
+}
+
+test "the venue answer sends invoice" {
+    let answer = InlineAnswer.of_venue("id", "Test HQ", 54.0, 10.0, "Test Street 1")
+    answer.reply_markup = .Some(InlineKeyboardMarkup { inline_keyboard: [] })
+    let sent = answer.sending(InputMessageContent.Invoice(InputInvoiceMessageContent { title: "Invoice", description: "Invoice Description", payload: "Payload", provider_token: .Some("Token"), currency: "Currency", prices: [LabeledPrice { label: "Item 0", amount: 10 }], need_name: .Some(true) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"venue","id":"id","title":"Test HQ","latitude":54.0,"longitude":10.0,"address":"Test Street 1","reply_markup":{"inline_keyboard":[]},"input_message_content":{"title":"Invoice","description":"Invoice Description","payload":"Payload","provider_token":"Token","currency":"Currency","prices":[{"amount":10,"label":"Item 0"}],"need_name":true}}"##,
+    )?
+}
+
+test "the video html answer sends text" {
+    let answer = InlineAnswer.of_html_video("id", "title", "https://example.com/", "https://example.com/thumb", InputMessageContent.Text(InputTextMessageContent { message_text: "#Text", parse_mode: .Some("Markdown") }))
+    answer.caption = .Some("cap")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"video","mime_type":"text/html","id":"id","title":"title","video_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"cap","input_message_content":{"message_text":"#Text","parse_mode":"Markdown"}}"##,
+    )?
+}
+
+test "the video html answer takes a parsed link" {
+    let link_1 = http.url_text(http.parse_url("https://example.com/")?)
+    let link_2 = http.url_text(http.parse_url("https://example.com/thumb")?)
+    let answer = InlineAnswer.of_html_video("id", "title", link_1, link_2, InputMessageContent.Text(InputTextMessageContent { message_text: "#Text", parse_mode: .Some("Markdown") }))
+    answer.caption = .Some("cap")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"video","mime_type":"text/html","id":"id","title":"title","video_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"cap","input_message_content":{"message_text":"#Text","parse_mode":"Markdown"}}"##,
+    )?
+}
+
+test "the video html answer sends location" {
+    let answer = InlineAnswer.of_html_video("id", "title", "https://example.com/", "https://example.com/thumb", InputMessageContent.Location(InputLocationMessageContent { latitude: 83.0, longitude: 136.0, heading: .Some(1) }))
+    answer.caption = .Some("cap")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"video","mime_type":"text/html","id":"id","title":"title","video_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"cap","input_message_content":{"latitude":83.0,"longitude":136.0,"heading":1}}"##,
+    )?
+}
+
+test "the video html answer sends venue" {
+    let answer = InlineAnswer.of_html_video("id", "title", "https://example.com/", "https://example.com/thumb", InputMessageContent.Venue(InputVenueMessageContent { title: "Test Venue", latitude: 83.0, longitude: 136.0, address: "1 Test Venue", foursquare_id: .Some("test-foursquare-id") }))
+    answer.caption = .Some("cap")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"video","mime_type":"text/html","id":"id","title":"title","video_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"cap","input_message_content":{"title":"Test Venue","latitude":83.0,"longitude":136.0,"address":"1 Test Venue","foursquare_id":"test-foursquare-id"}}"##,
+    )?
+}
+
+test "the video html answer sends contact" {
+    let answer = InlineAnswer.of_html_video("id", "title", "https://example.com/", "https://example.com/thumb", InputMessageContent.Contact(InputContactMessageContent { first_name: "John", phone_number: "498963648018", last_name: .Some("Doe") }))
+    answer.caption = .Some("cap")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"video","mime_type":"text/html","id":"id","title":"title","video_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"cap","input_message_content":{"first_name":"John","phone_number":"498963648018","last_name":"Doe"}}"##,
+    )?
+}
+
+test "the video html answer sends invoice" {
+    let answer = InlineAnswer.of_html_video("id", "title", "https://example.com/", "https://example.com/thumb", InputMessageContent.Invoice(InputInvoiceMessageContent { title: "Invoice", description: "Invoice Description", payload: "Payload", provider_token: .Some("Token"), currency: "Currency", prices: [LabeledPrice { label: "Item 0", amount: 10 }], need_name: .Some(true) }))
+    answer.caption = .Some("cap")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"video","mime_type":"text/html","id":"id","title":"title","video_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"cap","input_message_content":{"title":"Invoice","description":"Invoice Description","payload":"Payload","provider_token":"Token","currency":"Currency","prices":[{"amount":10,"label":"Item 0"}],"need_name":true}}"##,
+    )?
+}
+
+test "the video mp4 answer is built from its fields" {
+    let answer = InlineAnswer.of_mp4_video("id", "title", "https://example.com/", "https://example.com/thumb")
+    answer.caption = .Some("cap")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"video","mime_type":"video/mp4","id":"id","title":"title","video_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"cap"}"##,
+    )?
+}
+
+test "the video mp4 answer takes a parsed link" {
+    let link_1 = http.url_text(http.parse_url("https://example.com/")?)
+    let link_2 = http.url_text(http.parse_url("https://example.com/thumb")?)
+    let answer = InlineAnswer.of_mp4_video("id", "title", link_1, link_2)
+    answer.caption = .Some("cap")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"video","mime_type":"video/mp4","id":"id","title":"title","video_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"cap"}"##,
+    )?
+}
+
+test "the video mp4 answer sends text" {
+    let answer = InlineAnswer.of_mp4_video("id", "title", "https://example.com/", "https://example.com/thumb")
+    answer.caption = .Some("cap")
+    let sent = answer.sending(InputMessageContent.Text(InputTextMessageContent { message_text: "#Text", parse_mode: .Some("Markdown") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"video","mime_type":"video/mp4","id":"id","title":"title","video_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"cap","input_message_content":{"message_text":"#Text","parse_mode":"Markdown"}}"##,
+    )?
+}
+
+test "the video mp4 answer sends location" {
+    let answer = InlineAnswer.of_mp4_video("id", "title", "https://example.com/", "https://example.com/thumb")
+    answer.caption = .Some("cap")
+    let sent = answer.sending(InputMessageContent.Location(InputLocationMessageContent { latitude: 83.0, longitude: 136.0, heading: .Some(1) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"video","mime_type":"video/mp4","id":"id","title":"title","video_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"cap","input_message_content":{"latitude":83.0,"longitude":136.0,"heading":1}}"##,
+    )?
+}
+
+test "the video mp4 answer sends venue" {
+    let answer = InlineAnswer.of_mp4_video("id", "title", "https://example.com/", "https://example.com/thumb")
+    answer.caption = .Some("cap")
+    let sent = answer.sending(InputMessageContent.Venue(InputVenueMessageContent { title: "Test Venue", latitude: 83.0, longitude: 136.0, address: "1 Test Venue", foursquare_id: .Some("test-foursquare-id") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"video","mime_type":"video/mp4","id":"id","title":"title","video_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"cap","input_message_content":{"title":"Test Venue","latitude":83.0,"longitude":136.0,"address":"1 Test Venue","foursquare_id":"test-foursquare-id"}}"##,
+    )?
+}
+
+test "the video mp4 answer sends contact" {
+    let answer = InlineAnswer.of_mp4_video("id", "title", "https://example.com/", "https://example.com/thumb")
+    answer.caption = .Some("cap")
+    let sent = answer.sending(InputMessageContent.Contact(InputContactMessageContent { first_name: "John", phone_number: "498963648018", last_name: .Some("Doe") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"video","mime_type":"video/mp4","id":"id","title":"title","video_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"cap","input_message_content":{"first_name":"John","phone_number":"498963648018","last_name":"Doe"}}"##,
+    )?
+}
+
+test "the video mp4 answer sends invoice" {
+    let answer = InlineAnswer.of_mp4_video("id", "title", "https://example.com/", "https://example.com/thumb")
+    answer.caption = .Some("cap")
+    let sent = answer.sending(InputMessageContent.Invoice(InputInvoiceMessageContent { title: "Invoice", description: "Invoice Description", payload: "Payload", provider_token: .Some("Token"), currency: "Currency", prices: [LabeledPrice { label: "Item 0", amount: 10 }], need_name: .Some(true) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"video","mime_type":"video/mp4","id":"id","title":"title","video_url":"https://example.com/","thumbnail_url":"https://example.com/thumb","caption":"cap","input_message_content":{"title":"Invoice","description":"Invoice Description","payload":"Payload","provider_token":"Token","currency":"Currency","prices":[{"amount":10,"label":"Item 0"}],"need_name":true}}"##,
+    )?
+}
+
+test "the video cached answer is built from its fields" {
+    let answer = InlineAnswer.of_cached_video("id", "title", "file_id")
+    answer.caption = .Some("c")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"video","id":"id","title":"title","video_file_id":"file_id","caption":"c"}"##,
+    )?
+}
+
+test "the voice answer is built from its fields" {
+    let answer = InlineAnswer.of_voice("id", "title", "https://example.com/")
+    answer.caption = .Some("voice caption? wtf")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"voice","id":"id","title":"title","voice_url":"https://example.com/","caption":"voice caption? wtf"}"##,
+    )?
+}
+
+test "the voice answer takes a parsed link" {
+    let link_1 = http.url_text(http.parse_url("https://example.com/")?)
+    let answer = InlineAnswer.of_voice("id", "title", link_1)
+    answer.caption = .Some("voice caption? wtf")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"voice","id":"id","title":"title","voice_url":"https://example.com/","caption":"voice caption? wtf"}"##,
+    )?
+}
+
+test "the voice answer sends text" {
+    let answer = InlineAnswer.of_voice("id", "title", "https://example.com/")
+    answer.caption = .Some("voice caption? wtf")
+    let sent = answer.sending(InputMessageContent.Text(InputTextMessageContent { message_text: "#Text", parse_mode: .Some("Markdown") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"voice","id":"id","title":"title","voice_url":"https://example.com/","caption":"voice caption? wtf","input_message_content":{"message_text":"#Text","parse_mode":"Markdown"}}"##,
+    )?
+}
+
+test "the voice answer sends location" {
+    let answer = InlineAnswer.of_voice("id", "title", "https://example.com/")
+    answer.caption = .Some("voice caption? wtf")
+    let sent = answer.sending(InputMessageContent.Location(InputLocationMessageContent { latitude: 83.0, longitude: 136.0, heading: .Some(1) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"voice","id":"id","title":"title","voice_url":"https://example.com/","caption":"voice caption? wtf","input_message_content":{"latitude":83.0,"longitude":136.0,"heading":1}}"##,
+    )?
+}
+
+test "the voice answer sends venue" {
+    let answer = InlineAnswer.of_voice("id", "title", "https://example.com/")
+    answer.caption = .Some("voice caption? wtf")
+    let sent = answer.sending(InputMessageContent.Venue(InputVenueMessageContent { title: "Test Venue", latitude: 83.0, longitude: 136.0, address: "1 Test Venue", foursquare_id: .Some("test-foursquare-id") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"voice","id":"id","title":"title","voice_url":"https://example.com/","caption":"voice caption? wtf","input_message_content":{"title":"Test Venue","latitude":83.0,"longitude":136.0,"address":"1 Test Venue","foursquare_id":"test-foursquare-id"}}"##,
+    )?
+}
+
+test "the voice answer sends contact" {
+    let answer = InlineAnswer.of_voice("id", "title", "https://example.com/")
+    answer.caption = .Some("voice caption? wtf")
+    let sent = answer.sending(InputMessageContent.Contact(InputContactMessageContent { first_name: "John", phone_number: "498963648018", last_name: .Some("Doe") }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"voice","id":"id","title":"title","voice_url":"https://example.com/","caption":"voice caption? wtf","input_message_content":{"first_name":"John","phone_number":"498963648018","last_name":"Doe"}}"##,
+    )?
+}
+
+test "the voice answer sends invoice" {
+    let answer = InlineAnswer.of_voice("id", "title", "https://example.com/")
+    answer.caption = .Some("voice caption? wtf")
+    let sent = answer.sending(InputMessageContent.Invoice(InputInvoiceMessageContent { title: "Invoice", description: "Invoice Description", payload: "Payload", provider_token: .Some("Token"), currency: "Currency", prices: [LabeledPrice { label: "Item 0", amount: 10 }], need_name: .Some(true) }))
+    assert_json_equal(
+        std.json.encode(sent),
+        r##"{"type":"voice","id":"id","title":"title","voice_url":"https://example.com/","caption":"voice caption? wtf","input_message_content":{"title":"Invoice","description":"Invoice Description","payload":"Payload","provider_token":"Token","currency":"Currency","prices":[{"amount":10,"label":"Item 0"}],"need_name":true}}"##,
+    )?
+}
+
+test "the voice cached answer is built from its fields" {
+    let answer = InlineAnswer.of_cached_voice("id", "title", "file_id")
+    answer.caption = .Some("capped")
+    assert_json_equal(
+        std.json.encode(answer),
+        r##"{"type":"voice","id":"id","title":"title","voice_file_id":"file_id","caption":"capped"}"##,
+    )?
+}

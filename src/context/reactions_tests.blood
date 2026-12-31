@@ -1,0 +1,57 @@
+namespace plasmagram
+
+priv fn emoji(emoji: str) -> ReactionType { ReactionType { type: "emoji", emoji: .Some(emoji.clone()) } }
+
+priv fn custom_emoji(id: str) -> ReactionType {
+    ReactionType { type: "custom_emoji", custom_emoji_id: .Some(id.clone()) }
+}
+
+priv fn paid() -> ReactionType { ReactionType { type: "paid" } }
+
+priv fn reaction_event(move old_reaction: Vec<ReactionType>, move new_reaction: Vec<ReactionType>) -> Event {
+    event_of(Update { message_reaction: .Some(MessageReactionUpdated { old_reaction, new_reaction }) })
+}
+
+test "has_new_reaction finds a reaction that was just added" {
+    let event = reaction_event(
+        [emoji("🎉"), custom_emoji("id")],
+        [emoji("🎉"), custom_emoji("id"), emoji("👍"), paid()],
+    )
+    assert event.has_new_reaction([ReactionType.from_emoji("👍")])
+    assert event.has_new_reaction([ReactionType.from_emoji("👍"), ReactionType.from_emoji("🏆")])
+    assert event.has_new_reaction([ReactionType.from_stars()])
+    assert !event.has_new_reaction([ReactionType.from_emoji("👎")])
+}
+
+test "has_new_reaction skips a reaction that was removed" {
+    let event = reaction_event(
+        [paid(), emoji("🎉"), custom_emoji("id")],
+        [emoji("🎉"), custom_emoji("id"), custom_emoji("id_new")],
+    )
+    assert event.has_new_reaction([ReactionType.from_custom_emoji("id_new")])
+    assert event.has_new_reaction([ReactionType.from_emoji("🏆"), ReactionType.from_custom_emoji("id_new")])
+    assert !event.has_new_reaction([ReactionType.from_stars()])
+}
+
+test "reaction_changes sorts reactions into added, kept and removed" {
+    let event = reaction_event(
+        [emoji("👍"), emoji("👎"), paid(), custom_emoji("id-ye"), custom_emoji("id-no")],
+        [emoji("👌"), emoji("👎"), paid(), custom_emoji("id-ok"), custom_emoji("id-no")],
+    )
+    assert event.reaction_changes() == ReactionChanges {
+        emoji: ["👌", "👎"],
+        emoji_added: ["👌"],
+        emoji_kept: ["👎"],
+        emoji_removed: ["👍"],
+        custom_emoji: ["id-ok", "id-no"],
+        custom_emoji_added: ["id-ok"],
+        custom_emoji_kept: ["id-no"],
+        custom_emoji_removed: ["id-ye"],
+        paid: true,
+        paid_added: false,
+    }
+}
+
+test "reaction_changes is empty for other events" {
+    assert text_event("a").reaction_changes() == ReactionChanges {}
+}

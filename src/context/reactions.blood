@@ -1,0 +1,72 @@
+namespace plasmagram
+
+/// How the reactions of one user to a message changed.
+@derive(Eq, Show)
+pub struct ReactionChanges {
+    /// The normal emoji set now.
+    pub emoji: Vec<str> = Vec.new<str>()
+    pub emoji_added: Vec<str> = Vec.new<str>()
+    pub emoji_kept: Vec<str> = Vec.new<str>()
+    pub emoji_removed: Vec<str> = Vec.new<str>()
+    /// The ids of the custom emoji set now.
+    pub custom_emoji: Vec<str> = Vec.new<str>()
+    pub custom_emoji_added: Vec<str> = Vec.new<str>()
+    pub custom_emoji_kept: Vec<str> = Vec.new<str>()
+    pub custom_emoji_removed: Vec<str> = Vec.new<str>()
+    /// Whether a paid reaction is set now.
+    pub paid: bool = false
+    pub paid_added: bool = false
+}
+
+pub fn ReactionType.from_emoji(emoji: str) -> ReactionType {
+    ReactionType { type: "emoji", emoji: .Some(emoji.clone()) }
+}
+
+pub fn ReactionType.from_custom_emoji(id: str) -> ReactionType {
+    ReactionType { type: "custom_emoji", custom_emoji_id: .Some(id.clone()) }
+}
+
+pub fn ReactionType.from_stars() -> ReactionType {
+    ReactionType { type: "paid" }
+}
+
+/// Whether the user just added one of these reactions. One that was there before does not count.
+pub fn Event.has_new_reaction(event: Event, reactions: [ReactionType]) -> bool {
+    let .Some(change) = event.message_reaction() else { return false }
+    let wanted = reactions.to_vec()
+    for reaction in change.new_reaction {
+        if wanted.contains(reaction) && !change.old_reaction.contains(reaction) { return true }
+    }
+    false
+}
+
+pub fn Event.reaction_changes(event: Event) -> ReactionChanges {
+    let changes = ReactionChanges {}
+    let .Some(change) = event.message_reaction() else { return changes }
+
+    for reaction in change.new_reaction {
+        let was_there = change.old_reaction.contains(reaction)
+        if reaction.emoji is .Some(emoji) {
+            changes.emoji.push(emoji.clone())
+            if was_there { changes.emoji_kept.push(emoji.clone()) } else { changes.emoji_added.push(emoji.clone()) }
+        }
+        if reaction.custom_emoji_id is .Some(id) {
+            changes.custom_emoji.push(id.clone())
+            if was_there {
+                changes.custom_emoji_kept.push(id.clone())
+            } else {
+                changes.custom_emoji_added.push(id.clone())
+            }
+        }
+        if reaction.type == "paid" {
+            changes.paid = true
+            changes.paid_added = !was_there
+        }
+    }
+    for reaction in change.old_reaction {
+        if change.new_reaction.contains(reaction) { continue }
+        if reaction.emoji is .Some(emoji) { changes.emoji_removed.push(emoji.clone()) }
+        if reaction.custom_emoji_id is .Some(id) { changes.custom_emoji_removed.push(id.clone()) }
+    }
+    changes
+}

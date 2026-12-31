@@ -1,0 +1,69 @@
+namespace plasmagram
+
+/// Changes values from older versions of your bot. Provide a layer of your own.
+pub shareable service ShelfUpgrades {
+    /// Every version that changed the values, in any order.
+    fn versions() -> Vec<u64>;
+    /// Turns a value of the version before `to` into one of version `to`. Both are JSON.
+    fn upgrade(value: str, to: u64) -> str;
+}
+
+/// `ShelfUpgrades.versions` is empty, which is surely a mistake.
+@derive(Copy, Eq, Show)
+pub struct NoUpgrades {}
+
+@derive(Copy)
+pub struct WrapOptions {
+    /// Forgets a value this long after it was written.
+    pub lifetime: Option<std.time.Duration> = .None
+}
+
+/// Adds a lifetime to the shelf it is on top of.
+///
+/// It wraps every value: `{"data": ..., "expires_at": ...}`. A value without the wrap was there
+/// before, and never expires.
+pub layer Shelf.Wrapped(options: WrapOptions): Shelf needs { Shelf, std.sys.Clock } {
+    fn read(key: str) -> Option<str> fails { ShelfFailed } {
+        let .Some(envelope) = read_envelope(key)? else { return .None }
+        .Some(envelope.data.encode())
+    }
+    fn write(key: str, value: str) -> () fails { ShelfFailed } {
+        Shelf.write(key, wrap(value, .None, options.lifetime)?)?
+    }
+    fn erase(key: str) -> () fails { ShelfFailed } { Shelf.erase(key)? }
+}
+
+/// Like `Shelf.Wrapped`, and upgrades old values when they are read. The wrap also holds the
+/// version. A value without the wrap gets every upgrade.
+pub layer Shelf.Upgrading(options: WrapOptions): Shelf needs {
+    Shelf,
+    ShelfUpgrades,
+    std.sys.Clock,
+} fails { NoUpgrades } {
+    let versions: Vec<u64> = sorted_versions()?
+
+    fn read(key: str) -> Option<str> fails { ShelfFailed } {
+        let .Some(envelope) = read_envelope(key)? else { return .None }
+        .Some(upgraded(envelope.data.encode(), envelope.version ?? 0, versions))
+    }
+    fn write(key: str, value: str) -> () fails { ShelfFailed } {
+        let newest = versions.get_cloned(versions.len() - 1)
+        Shelf.write(key, wrap(value, newest, options.lifetime)?)?
+    }
+    fn erase(key: str) -> () fails { ShelfFailed } { Shelf.erase(key)? }
+}
+
+/// Runs every upgrade after version `from`, oldest first.
+priv fn upgraded(move value: str, from: u64, versions: Vec<u64>) -> str needs { ShelfUpgrades } {
+    for version in versions {
+        if version > from { value = ShelfUpgrades.upgrade(value, version) }
+    }
+    value
+}
+
+priv fn sorted_versions() -> Vec<u64> needs { ShelfUpgrades } fails { NoUpgrades } {
+    let versions = ShelfUpgrades.versions()
+    if versions.is_empty() { fail NoUpgrades {} }
+    versions.sort()
+    versions
+}

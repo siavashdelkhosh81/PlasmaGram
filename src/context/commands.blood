@@ -1,0 +1,50 @@
+namespace plasmagram
+
+/// A command sent to this bot, such as `/start` or `/start@my_bot`.
+@derive(Eq, Show)
+pub struct Command {
+    /// Without the slash.
+    pub name: str
+    /// The text after the command, without the space before it.
+    pub args: str
+}
+
+/// The command at the start of the message, if it is one of `names` and not meant for another bot.
+/// The names work with and without the slash.
+pub fn Event.match_command(event: Event, names: [str]) -> Option<Command> {
+    let wanted: Vec<str> = []
+    for name in names { wanted.push((name.strip_prefix("/") ?? name).clone()) }
+    let .Some(message) = posted_message(event) else { return .None }
+    let .Some(text) = message.text.clone() else { return .None }
+    let .Some(marks) = message.entities.clone() else { return .None }
+
+    for mark in marks {
+        if mark.type != "bot_command" || mark.offset != 0 { continue }
+        let sent = utf16_part(text, 1, mark.length)
+        let name = if wanted.contains(sent) {
+            sent
+        } else {
+            // "/start@my_bot" names the bot it is meant for.
+            let parts = sent.split("@")
+            if parts.len() != 2 || !event.account.is_called(parts[1]) { continue }
+            parts[0].clone()
+        }
+        if wanted.contains(name) {
+            let args = utf16_rest(text, mark.length).trim_start().clone()
+            return .Some(Command { name, args })
+        }
+    }
+    .None
+}
+
+/// Whether this is one of the bot's usernames, in any letter case.
+priv fn BotFullInfo.is_called(account: BotFullInfo, username: str) -> bool {
+    let wanted = username.lower()
+    if (account.username.clone() ?? "").lower() == wanted { return true }
+    if account.active_usernames is .Some(others) {
+        for other in others {
+            if other.lower() == wanted { return true }
+        }
+    }
+    false
+}

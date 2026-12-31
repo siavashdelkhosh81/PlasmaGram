@@ -1,0 +1,146 @@
+namespace plasmagram
+
+// Data that a web page passes on, saying who the user is. Telegram signs it with the bot token, so
+// that your server can tell it from data that somebody made up.
+
+/// Why login data must not be trusted.
+@derive(Copy, Eq, Show)
+pub enum BadLogin {
+    /// Not signed by Telegram for this bot, or changed on the way.
+    Forged
+    /// Signed longer ago than you allow.
+    TooOld
+    /// Signed by Telegram, but not what this version of the library expects.
+    Unreadable
+}
+
+/// What Telegram tells a Web App about the user who opened it.
+@derive(Eq, Show)
+pub struct WebAppLogin {
+    pub user: Option<User> = .None
+    /// Set when the app can answer with `Telegram.answer_web_app_query`.
+    pub query_id: Option<str> = .None
+    /// The payload of the link that opened the app.
+    pub start_param: Option<str> = .None
+    /// When Telegram signed the data, in seconds since 1970.
+    pub auth_date: i64 = 0
+    /// Every field as it came, but for the signature.
+    pub fields: Vec<(str, str)> = []
+}
+
+/// What the Login Widget tells a web site about the user.
+@derive(Eq, Show)
+pub struct WidgetLogin {
+    pub id: i64
+    pub first_name: str = ""
+    pub last_name: Option<str> = .None
+    pub username: Option<str> = .None
+    pub photo_url: Option<str> = .None
+    /// When Telegram signed the data, in seconds since 1970.
+    pub auth_date: i64
+}
+
+/// Checks the `Telegram.WebApp.initData` that your Web App sent to your server.
+///
+/// Give the text unchanged. Never trust `initDataUnsafe`. `max_age` limits how long somebody could
+/// use data that they stole. An hour is a good start.
+pub fn WebAppLogin.check(
+    init_data: str,
+    token: str,
+    max_age: std.time.Duration,
+) -> WebAppLogin needs { std.sys.Clock } fails { BadLogin } {
+    let key = signature("WebAppData", token)
+    let (fields, auth_date) = checked_fields(init_data, key, max_age)?
+    let user: Option<User> = match field_of(fields, "user") {
+        .Some(json) => try { .Some(std.json.decode<User>(json)?) } catch {
+            std.json.Bad { .. } => fail BadLogin.Unreadable
+        },
+        .None => .None,
+    }
+    WebAppLogin {
+        user,
+        query_id: field_of(fields, "query_id"),
+        start_param: field_of(fields, "start_param"),
+        auth_date,
+        fields,
+    }
+}
+
+/// Checks the data that the Telegram Login Widget added to the address of your page. Give all that
+/// comes after the `?`, with no fields of your own among it.
+pub fn WidgetLogin.check(
+    query: str,
+    token: str,
+    max_age: std.time.Duration,
+) -> WidgetLogin needs { std.sys.Clock } fails { BadLogin } {
+    let key = std.crypto.sha256(std.bytes.of_str(token))
+    let (fields, auth_date) = checked_fields(query, key, max_age)?
+    WidgetLogin {
+        id: number_of(fields, "id") ?? fail BadLogin.Unreadable,
+        first_name: field_of(fields, "first_name") ?? "",
+        last_name: field_of(fields, "last_name"),
+        username: field_of(fields, "username"),
+        photo_url: field_of(fields, "photo_url"),
+        auth_date,
+    }
+}
+
+/// The fields without the signature, and when they were signed. Fails unless the signature is right
+/// and new enough.
+priv fn checked_fields(
+    query: str,
+    key: [u8],
+    max_age: std.time.Duration,
+) -> (Vec<(str, str)>, i64) needs { std.sys.Clock } fails { BadLogin } {
+    let fields = signed_fields(query, key)?
+    let auth_date = number_of(fields, "auth_date") ?? fail BadLogin.Unreadable
+    let now = std.time.wall_ns() / 1_000_000_000
+    if auth_date < now - max_age.ns / 1_000_000_000 { fail BadLogin.TooOld }
+    (fields, auth_date)
+}
+
+priv fn signed_fields(query: str, key: [u8]) -> Vec<(str, str)> fails { BadLogin } {
+    let fields = fields_of(query)?
+    fields.sort_by { a, b => std.text.cmp(a.0, b.0) }
+    // A name that comes twice could be read one way here and another way elsewhere.
+    for i in 1..fields.len() {
+        if fields[i].0 == fields[i - 1].0 { fail BadLogin.Forged }
+    }
+    let given = field_of(fields, "hash") ?? fail BadLogin.Forged
+    fields.retain { field => field.0 != "hash" }
+    let lines = ["${field.0}=${field.1}" for field in fields]
+    let given = try { std.enc.hex_decode_vec(given)? } catch { std.Malformed { .. } => fail BadLogin.Forged }
+    if !std.crypto.ct_eq(given, signature_with(key, std.text.join(lines, "\n"))) { fail BadLogin.Forged }
+    fields
+}
+
+priv fn fields_of(query: str) -> Vec<(str, str)> fails { BadLogin } {
+    let fields: Vec<(str, str)> = []
+    let at: u64 = 0
+    loop {
+        let param = try { std.url.next_param(query, mut at)? } catch {
+            std.NotFound { .. } => return fields
+            std.Malformed { .. } => fail BadLogin.Forged
+        }
+        fields.push((param.key.clone(), param.value.clone()))
+    }
+}
+
+priv fn field_of(fields: Vec<(str, str)>, name: str) -> Option<str> {
+    for (key, value) in fields {
+        if key == name { return .Some(value.clone()) }
+    }
+    .None
+}
+
+priv fn number_of(fields: Vec<(str, str)>, name: str) -> Option<i64> {
+    (try field_of(fields, name)?.parse_i64()).ok()
+}
+
+priv fn signature(key: str, text: str) -> [u8; 32] { signature_with(std.bytes.of_str(key), text) }
+
+priv fn signature_with(key: [u8], text: str) -> [u8; 32] {
+    let signer = std.crypto.HmacSha256.new(key)
+    signer.update(std.bytes.of_str(text))
+    signer.finish()
+}

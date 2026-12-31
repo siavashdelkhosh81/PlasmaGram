@@ -1,0 +1,44 @@
+namespace arcade
+
+priv fn text(words: str, move entities: Vec<plasmagram.MessageEntity>) -> plasmagram.Event {
+    let chat = plasmagram.Chat { id: 7, type: "private" }
+    let message = plasmagram.Message { message_id: 1, chat, text: .Some(words.clone()) }
+    message.entities = .Some(move entities)
+    plasmagram.Event {
+        update: plasmagram.Update { update_id: 1, message: .Some(move message) },
+        account: plasmagram.BotFullInfo { id: 1, username: .Some("arcade_bot") },
+    }
+}
+
+test "start sends the menu" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, plasmagram.Telegram.Fake, plasmagram.Shelf.InMemory(plasmagram.InMemoryOptions {}) } {
+        plasmagram.Script.add("sendMessage", .Answer(std.json.encode(plasmagram.Message {})))
+        let start = plasmagram.MessageEntity { type: "bot_command", offset: 0, length: 6 }
+        let result = plasmagram.Flow.run(text("/start", [start])) { mut flow => assert routes(mut flow).is_ok() }
+        let _ = result
+        let calls = plasmagram.Script.calls()
+        assert calls.len() == 1
+        assert calls[0].method == "sendMessage"
+    }
+}
+
+test "a move is answered and written over the board" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, plasmagram.Telegram.Fake, plasmagram.Shelf.InMemory(plasmagram.InMemoryOptions {}) } {
+        plasmagram.Script.add("answerCallbackQuery", .Answer("true"))
+        plasmagram.Script.add("editMessageText", .Answer(std.json.encode(plasmagram.Message {})))
+        let _ = plasmagram.Flow.run(press("t:.........:4")) { mut flow => assert routes(mut flow).is_ok() }
+        let calls = plasmagram.Script.calls()
+        assert calls.len() == 2
+        assert calls[1].method == "editMessageText"
+    }
+}
+
+priv fn press(data: str) -> plasmagram.Event {
+    let chat = plasmagram.Chat { id: 7, type: "private" }
+    let message = plasmagram.Message { message_id: 1, chat }
+    let query = plasmagram.CallbackQuery { id: "q", message: .Some(move message), data: .Some(data.clone()) }
+    plasmagram.Event {
+        update: plasmagram.Update { update_id: 2, callback_query: .Some(move query) },
+        account: plasmagram.BotFullInfo { id: 1 },
+    }
+}

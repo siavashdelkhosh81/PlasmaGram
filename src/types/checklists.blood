@@ -1,0 +1,86 @@
+namespace plasmagram
+
+/// Describes a task in a checklist.
+@derive(std.Json, Eq, Show)
+pub struct ChecklistTask {
+    /// Unique identifier of the task
+    pub id: i64 = 0
+    /// Text of the task
+    pub text: str = ""
+    /// Special entities that appear in the task text
+    @std.Json(omit_empty) pub text_entities: Option<Vec<MessageEntity>> = .None
+    /// User that completed the task; omitted if the task wasn't completed by a user
+    @std.Json(omit_empty) pub completed_by_user: Option<User> = .None
+    /// Chat that completed the task; omitted if the task wasn't completed by a chat
+    @std.Json(omit_empty) pub completed_by_chat: Option<Chat> = .None
+    /// Point in time (Unix timestamp) when the task was completed; 0 if the task wasn't completed
+    @std.Json(omit_empty) pub completion_date: Option<i64> = .None
+}
+
+/// Describes a checklist.
+@derive(std.Json, Eq, Show)
+pub struct Checklist {
+    /// Title of the checklist
+    pub title: str = ""
+    /// Special entities that appear in the checklist title
+    @std.Json(omit_empty) pub title_entities: Option<Vec<MessageEntity>> = .None
+    /// List of tasks in the checklist
+    pub tasks: Vec<ChecklistTask> = Vec.new<ChecklistTask>()
+    /// True, if users other than the creator of the list can add tasks to the list
+    @std.Json(omit_empty) pub others_can_add_tasks: Option<bool> = .None
+    /// True, if users other than the creator of the list can mark tasks as done or not done
+    @std.Json(omit_empty) pub others_can_mark_tasks_as_done: Option<bool> = .None
+}
+
+/// Describes a task to add to a checklist.
+@derive(std.Json, Eq, Show)
+pub struct InputChecklistTask {
+    /// Unique identifier of the task; must be positive and unique among all task identifiers
+    /// currently present in the checklist
+    pub id: i64 = 0
+    /// Text of the task; 1-100 characters after entities parsing
+    pub text: str = ""
+    /// Mode for parsing entities in the text.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the text, which can be specified instead of
+    /// parse_mode.
+    @std.Json(omit_empty) pub text_entities: Option<Vec<MessageEntity>> = .None
+}
+
+/// Describes a checklist to create.
+@derive(std.Json, Eq, Show)
+pub struct InputChecklist {
+    /// Title of the checklist; 1-255 characters after entities parsing
+    pub title: str = ""
+    /// Mode for parsing entities in the title.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the title, which can be specified instead of
+    /// parse_mode.
+    @std.Json(omit_empty) pub title_entities: Option<Vec<MessageEntity>> = .None
+    /// List of 1-30 tasks in the checklist
+    pub tasks: Vec<InputChecklistTask> = Vec.new<InputChecklistTask>()
+    /// Pass True if other users can add tasks to the checklist
+    @std.Json(omit_empty) pub others_can_add_tasks: Option<bool> = .None
+    /// Pass True if other users can mark tasks as done or not done in the checklist
+    @std.Json(omit_empty) pub others_can_mark_tasks_as_done: Option<bool> = .None
+}
+
+/// Describes a service message about checklist tasks marked as done or not done.
+@derive(std.Json, Eq, Show)
+pub struct ChecklistTasksDone {
+    /// Message containing the checklist whose tasks were marked as done or not done.
+    @std.Json(omit_empty) pub checklist_message: Option<Nested<Message>> = .None
+    /// Identifiers of the tasks that were marked as done
+    @std.Json(omit_empty) pub marked_as_done_task_ids: Option<Vec<i64>> = .None
+    /// Identifiers of the tasks that were marked as not done
+    @std.Json(omit_empty) pub marked_as_not_done_task_ids: Option<Vec<i64>> = .None
+}
+
+/// Describes a service message about tasks added to a checklist.
+@derive(std.Json, Eq, Show)
+pub struct ChecklistTasksAdded {
+    /// Message containing the checklist to which the tasks were added.
+    @std.Json(omit_empty) pub checklist_message: Option<Nested<Message>> = .None
+    /// List of tasks added to the checklist
+    pub tasks: Vec<ChecklistTask> = Vec.new<ChecklistTask>()
+}

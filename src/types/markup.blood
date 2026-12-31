@@ -1,0 +1,348 @@
+namespace plasmagram
+
+/// This object represents one button of an inline keyboard.
+@derive(std.Json, Eq, Show)
+pub struct InlineKeyboardMarkup {
+    /// Array of button rows, each represented by an Array of InlineKeyboardButton objects
+    pub inline_keyboard: Vec<Vec<InlineKeyboardButton>> = Vec.new<Vec<InlineKeyboardButton>>()
+    /// Pass True if the reply interface must be shown to the user, as if they had manually selected
+    /// the bot's message and tapped 'Reply'.
+    @std.Json(omit_empty) pub force_reply: Option<bool> = .None
+}
+
+/// This object represents one button of an inline keyboard.
+@derive(std.Json, Eq, Show)
+pub struct InlineKeyboardButton {
+    /// Data to be sent in a callback query to the bot when the button is pressed, 1-64 bytes
+    @std.Json(omit_empty) pub callback_data: Option<str> = .None
+    /// Label text on the button
+    pub text: str = ""
+    /// Unique identifier of the custom emoji shown before the text of the button.
+    @std.Json(omit_empty) pub icon_custom_emoji_id: Option<str> = .None
+    /// Style of the button.
+    @std.Json(omit_empty) pub style: Option<str> = .None
+    /// Description of the game that will be launched when the user presses the button.
+    @std.Json(omit_empty) pub callback_game: Option<CallbackGame> = .None
+    /// An HTTPS URL used to automatically authorize the user.
+    @std.Json(omit_empty) pub login_url: Option<LoginUrl> = .None
+    /// If set, then the button is disabled and does nothing
+    @std.Json(omit_empty) pub disabled: Option<DisabledButton> = .None
+    /// Specify True, to send a Pay button.
+    @std.Json(omit_empty) pub pay: Option<bool> = .None
+    /// If set, pressing the button will prompt the user to select one of their chats, open that
+    /// chat and insert the bot's username and the specified inline query in the input field.
+    @std.Json(omit_empty) pub switch_inline_query: Option<str> = .None
+    /// If set, pressing the button will insert the bot's username and the specified inline query in
+    /// the current chat's input field.
+    @std.Json(omit_empty) pub switch_inline_query_current_chat: Option<str> = .None
+    /// If set, pressing the button will prompt the user to select one of their chats of the
+    /// specified type, open that chat and insert the bot's username and the specified inline query
+    /// in the input field.
+    @std.Json(omit_empty) pub switch_inline_query_chosen_chat: Option<SwitchInlineQueryChosenChat> = .None
+    /// Description of the button that copies the specified text to the clipboard
+    @std.Json(omit_empty) pub copy_text: Option<CopyTextButton> = .None
+    /// HTTP or tg:// URL to be opened when the button is pressed.
+    @std.Json(omit_empty) pub url: Option<str> = .None
+    /// Description of the Web App that will be launched when the user presses the button.
+    @std.Json(omit_empty) pub web_app: Option<WebAppInfo> = .None
+}
+
+/// This object represents a parameter of the inline keyboard button used to automatically authorize
+/// a user.
+@derive(std.Json, Eq, Show)
+pub struct LoginUrl {
+    /// An HTTPS URL to be opened with user authorization data added to the query string when the
+    /// button is pressed.
+    pub url: str = ""
+    /// New text of the button in forwarded messages
+    @std.Json(omit_empty) pub forward_text: Option<str> = .None
+    /// Username of a bot, which will be used for user authorization; not supported in
+    /// RichMessageButton.
+    @std.Json(omit_empty) pub bot_username: Option<str> = .None
+    /// Pass True to request the permission for your bot to send messages to the user
+    @std.Json(omit_empty) pub request_write_access: Option<bool> = .None
+}
+
+/// This object represents a disabled button which does nothing.
+@derive(std.Json, Eq, Show, Copy)
+pub struct DisabledButton {}
+
+/// This object represents an inline button that switches the current user to inline mode in a
+/// chosen chat, with an optional default inline query.
+@derive(std.Json, Eq, Show)
+pub struct SwitchInlineQueryChosenChat {
+    /// The default inline query to be inserted in the input field.
+    @std.Json(omit_empty) pub query: Option<str> = .None
+    /// True, if private chats with users can be chosen
+    @std.Json(omit_empty) pub allow_user_chats: Option<bool> = .None
+    /// True, if private chats with bots can be chosen
+    @std.Json(omit_empty) pub allow_bot_chats: Option<bool> = .None
+    /// True, if group and supergroup chats can be chosen
+    @std.Json(omit_empty) pub allow_group_chats: Option<bool> = .None
+    /// True, if channel chats can be chosen
+    @std.Json(omit_empty) pub allow_channel_chats: Option<bool> = .None
+}
+
+/// A placeholder, currently holds no information.
+@derive(std.Json, Eq, Show, Copy)
+pub struct CallbackGame {}
+
+/// This object represents an incoming callback query from a callback button in an inline keyboard
+/// or in a rich message.
+@derive(std.Json, Eq, Show)
+pub struct CallbackQuery {
+    /// Unique identifier for this query
+    pub id: str = ""
+    /// Sender
+    pub from: User = User {}
+    /// Message sent by the bot with the callback button that originated the query
+    @std.Json(omit_empty) pub message: Option<Message> = .None
+    /// Identifier of the message sent via the bot in inline mode, that originated the query.
+    @std.Json(omit_empty) pub inline_message_id: Option<str> = .None
+    /// Global identifier, uniquely corresponding to the chat to which the message with the callback
+    /// button was sent.
+    pub chat_instance: str = ""
+    /// Data associated with the callback button.
+    @std.Json(omit_empty) pub data: Option<str> = .None
+    /// Short name of a Game to be returned, serves as the unique identifier for the game
+    @std.Json(omit_empty) pub game_short_name: Option<str> = .None
+}
+
+/// This object represents a custom keyboard with reply options (see Introduction to bots for
+/// details and examples).
+@derive(std.Json, Eq, Show)
+pub struct ReplyKeyboardMarkup {
+    /// Array of button rows, each represented by an Array of KeyboardButton objects
+    pub keyboard: Vec<Vec<KeyboardButton>> = Vec.new<Vec<KeyboardButton>>()
+    /// Requests clients to always show the keyboard when the regular keyboard is hidden.
+    @std.Json(omit_empty) pub is_persistent: Option<bool> = .None
+    /// Requests clients to resize the keyboard vertically for optimal fit (e.g., make the keyboard
+    /// smaller if there are just two rows of buttons).
+    @std.Json(omit_empty) pub resize_keyboard: Option<bool> = .None
+    /// Requests clients to hide the keyboard as soon as it's been used.
+    @std.Json(omit_empty) pub one_time_keyboard: Option<bool> = .None
+    /// The placeholder to be shown in the input field when the keyboard is active; 1-64 characters
+    @std.Json(omit_empty) pub input_field_placeholder: Option<str> = .None
+    /// Use this parameter if you want to show the keyboard to specific users only.
+    @std.Json(omit_empty) pub selective: Option<bool> = .None
+    /// Pass True if the reply interface must be shown to the user, as if they had manually selected
+    /// the bot's message and tapped 'Reply'
+    @std.Json(omit_empty) pub force_reply: Option<bool> = .None
+}
+
+/// This object represents one button of the reply keyboard.
+@derive(std.Json, Eq, Show)
+pub struct KeyboardButton {
+    /// Text of the button.
+    pub text: str = ""
+    /// Unique identifier of the custom emoji shown before the text of the button.
+    @std.Json(omit_empty) pub icon_custom_emoji_id: Option<str> = .None
+    /// Style of the button.
+    @std.Json(omit_empty) pub style: Option<str> = .None
+    /// If specified, pressing the button will open a list of suitable users.
+    @std.Json(omit_empty) pub request_users: Option<KeyboardButtonRequestUsers> = .None
+    /// If specified, pressing the button will open a list of suitable chats.
+    @std.Json(omit_empty) pub request_chat: Option<KeyboardButtonRequestChat> = .None
+    /// If True, the user's phone number will be sent as a contact when the button is pressed.
+    @std.Json(omit_empty) pub request_contact: Option<bool> = .None
+    /// If True, the user's current location will be sent when the button is pressed.
+    @std.Json(omit_empty) pub request_location: Option<bool> = .None
+    /// If specified, the user will be asked to create a poll and send it to the bot when the button
+    /// is pressed.
+    @std.Json(omit_empty) pub request_poll: Option<KeyboardButtonPollType> = .None
+    /// If specified, pressing the button will ask the user to create and share a bot that will be
+    /// managed by the current bot.
+    @std.Json(omit_empty) pub request_managed_bot: Option<KeyboardButtonRequestManagedBot> = .None
+    /// If specified, the described Web App will be launched when the button is pressed.
+    @std.Json(omit_empty) pub web_app: Option<WebAppInfo> = .None
+}
+
+/// This object represents type of a poll, which is allowed to be created and sent when the
+/// corresponding button is pressed.
+@derive(std.Json, Eq, Show)
+pub struct KeyboardButtonPollType {
+    /// If quiz is passed, the user will be allowed to create only polls in the quiz mode.
+    @std.Json(omit_empty) pub type: Option<str> = .None
+}
+
+/// Upon receiving a message with this object, Telegram clients will remove the current custom
+/// keyboard and display the default letter-keyboard.
+@derive(std.Json, Eq, Show, Copy)
+pub struct ReplyKeyboardRemove {
+    /// Requests clients to remove the custom keyboard (user will not be able to summon this
+    /// keyboard; if you want to hide the keyboard from sight but keep it accessible, use
+    /// one_time_keyboard in ReplyKeyboardMarkup)
+    pub remove_keyboard: bool = true
+    /// Use this parameter if you want to remove the keyboard for specific users only.
+    @std.Json(omit_empty) pub selective: Option<bool> = .None
+}
+
+/// This object describes the type of a query from a widget.
+@derive(std.Json, Eq, Show)
+pub struct WidgetQueryType {
+    /// Type of the query, always “data”
+    pub type: str = ""
+    /// TON wallet card of the user who sent the query, if it was sent to the bot along with the
+    /// query
+    @std.Json(omit_empty) pub wallet_card: Option<TonWalletCard> = .None
+    /// The wallet that signed the data
+    @std.Json(omit_empty) pub wallet: Option<WidgetQueryWallet> = .None
+    /// JSON-serialized signed data
+    @std.Json(omit_empty) pub sign_data: Option<str> = .None
+    /// Value of msg_hash of the transaction
+    @std.Json(omit_empty) pub msg_hash: Option<str> = .None
+}
+
+/// This object describes a TON wallet of the user, which is used in a query from a widget.
+@derive(std.Json, Eq, Show)
+pub struct WidgetQueryWallet {
+    /// Address of the wallet
+    pub address: str = ""
+    /// Balance of the wallet, in the smallest units of the cryptocurrency, as a decimal number
+    pub amount: str = ""
+    /// Hex-encoded public key of the wallet; omitted if unknown
+    @std.Json(omit_empty) pub public_key: Option<str> = .None
+    /// Base64-encoded serialized StateInit of the wallet contract; omitted if and only if
+    /// public_key is omitted
+    @std.Json(omit_empty) pub state_init: Option<str> = .None
+}
+
+/// This object represents an incoming query from a widget in a message sent by the bot or via the
+/// bot.
+@derive(std.Json, Eq, Show)
+pub struct WidgetQuery {
+    /// Unique identifier for this query
+    pub id: str = ""
+    /// Sender
+    pub from: User = User {}
+    /// Chat with the message containing the widget; omitted if the widget is in an inline message
+    @std.Json(omit_empty) pub chat: Option<Chat> = .None
+    /// Identifier of the message containing the widget; omitted if the widget is in an inline
+    /// message
+    @std.Json(omit_empty) pub message_id: Option<i64> = .None
+    /// Identifier of the inline message containing the widget
+    @std.Json(omit_empty) pub inline_message_id: Option<str> = .None
+    /// Global identifier, uniquely corresponding to the chat to which the message with the widget
+    /// was sent
+    pub chat_instance: str = ""
+    /// For widgets in inline messages, type of the chat to which the message was sent.
+    @std.Json(omit_empty) pub chat_type: Option<str> = .None
+    /// Type of the query
+    pub type: WidgetQueryType = WidgetQueryType {}
+    /// Data of the query, 1-64 bytes
+    pub data: str = ""
+    /// Unique identifier of the shared widget, which sent the query; omitted if the widget isn't
+    /// shared
+    @std.Json(omit_empty) pub widget_id: Option<str> = .None
+}
+
+/// This object represents an incoming query from a forwarded message with a shared widget created
+/// by the bot.
+@derive(std.Json, Eq, Show)
+pub struct SharedWidgetQuery {
+    /// Unique identifier for this query
+    pub id: str = ""
+    /// Sender
+    pub from: User = User {}
+    /// Type of the query
+    pub type: WidgetQueryType = WidgetQueryType {}
+    /// Data of the query, 1-64 bytes
+    pub data: str = ""
+    /// Unique identifier of the shared widget, which sent the query
+    pub widget_id: str = ""
+}
+
+/// Upon receiving a message with this object, Telegram clients will display a reply interface to
+/// the user (act as if the user has selected the bot's message and tapped 'Reply').
+@derive(std.Json, Eq, Show)
+pub struct ForceReply {
+    /// Shows reply interface to the user, as if they manually selected the bot's message and tapped
+    /// 'Reply'
+    pub force_reply: bool = true
+    /// The placeholder to be shown in the input field when the reply is active; 1-64 characters
+    @std.Json(omit_empty) pub input_field_placeholder: Option<str> = .None
+    /// Use this parameter if you want to force reply from specific users only.
+    @std.Json(omit_empty) pub selective: Option<bool> = .None
+}
+
+/// This object represents an inline keyboard button that copies specified text to the clipboard.
+@derive(std.Json, Eq, Show)
+pub struct CopyTextButton {
+    /// The text to be copied to the clipboard; 1-256 characters
+    pub text: str = ""
+}
+
+/// Describes a Web App.
+@derive(std.Json, Eq, Show)
+pub struct WebAppInfo {
+    /// An HTTPS URL of a Web App to be opened with additional data as specified in Initializing Web
+    /// Apps
+    pub url: str = ""
+}
+
+/// This object defines the criteria used to request suitable users.
+@derive(std.Json, Eq, Show, Copy)
+pub struct KeyboardButtonRequestUsers {
+    /// Signed 32-bit identifier of the request that will be received back in the UsersShared
+    /// object.
+    pub request_id: i64 = 0
+    /// Pass True to request bots, pass False to request regular users.
+    @std.Json(omit_empty) pub user_is_bot: Option<bool> = .None
+    /// Pass True to request premium users, pass False to request non-premium users.
+    @std.Json(omit_empty) pub user_is_premium: Option<bool> = .None
+    /// The maximum number of users to be selected; 1-10.
+    @std.Json(omit_empty) pub max_quantity: Option<i64> = .None
+    /// Pass True to request the users' first and last names
+    @std.Json(omit_empty) pub request_name: Option<bool> = .None
+    /// Pass True to request the users' usernames
+    @std.Json(omit_empty) pub request_username: Option<bool> = .None
+    /// Pass True to request the users' photos
+    @std.Json(omit_empty) pub request_photo: Option<bool> = .None
+}
+
+/// This object defines the criteria used to request a suitable chat.
+@derive(std.Json, Eq, Show, Copy)
+pub struct KeyboardButtonRequestChat {
+    /// Signed 32-bit identifier of the request, which will be received back in the ChatShared
+    /// object.
+    pub request_id: i64 = 0
+    /// Pass True to request a channel chat, pass False to request a group or a supergroup chat
+    pub chat_is_channel: bool = false
+    /// Pass True to request a forum supergroup, pass False to request a non-forum chat.
+    @std.Json(omit_empty) pub chat_is_forum: Option<bool> = .None
+    /// Pass True to request a supergroup or a channel with a username, pass False to request a chat
+    /// without a username.
+    @std.Json(omit_empty) pub chat_has_username: Option<bool> = .None
+    /// Pass True to request a chat owned by the user.
+    @std.Json(omit_empty) pub chat_is_created: Option<bool> = .None
+    /// An object listing the required administrator rights of the user in the chat.
+    @std.Json(omit_empty) pub user_administrator_rights: Option<ChatAdministratorRights> = .None
+    /// An object listing the required administrator rights of the bot in the chat.
+    @std.Json(omit_empty) pub bot_administrator_rights: Option<ChatAdministratorRights> = .None
+    /// Pass True to request a chat with the bot as a member.
+    @std.Json(omit_empty) pub bot_is_member: Option<bool> = .None
+    /// Pass True to request the chat's title
+    @std.Json(omit_empty) pub request_title: Option<bool> = .None
+    /// Pass True to request the chat's username
+    @std.Json(omit_empty) pub request_username: Option<bool> = .None
+    /// Pass True to request the chat's photo
+    @std.Json(omit_empty) pub request_photo: Option<bool> = .None
+}
+
+/// This object defines the parameters for the creation of a managed bot.
+@derive(std.Json, Eq, Show)
+pub struct KeyboardButtonRequestManagedBot {
+    /// Signed 32-bit identifier of the request.
+    pub request_id: i64 = 0
+    /// Suggested name for the bot
+    @std.Json(omit_empty) pub suggested_name: Option<str> = .None
+    /// Suggested username for the bot.
+    @std.Json(omit_empty) pub suggested_username: Option<str> = .None
+}
+
+/// Describes a keyboard button to be used by a user of a Mini App.
+@derive(std.Json, Eq, Show)
+pub struct PreparedKeyboardButton {
+    /// Unique identifier of the keyboard button
+    pub id: str = ""
+}

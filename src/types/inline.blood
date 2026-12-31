@@ -1,0 +1,969 @@
+namespace plasmagram
+
+/// This object represents an incoming inline query.
+@derive(std.Json, Eq, Show)
+pub struct InlineQuery {
+    /// Unique identifier for this query
+    pub id: str = ""
+    /// Sender
+    pub from: User = User {}
+    /// Text of the query (up to 256 characters)
+    pub query: str = ""
+    /// Offset of the results to be returned, can be controlled by the bot
+    pub offset: str = ""
+    /// Type of the chat from which the inline query was sent.
+    @std.Json(omit_empty) pub chat_type: Option<str> = .None
+    /// Sender location, only for bots that enabled user location requests via `@BotFather` or using
+    /// the parameter needs_inline_query_location of the method setMySettings
+    @std.Json(omit_empty) pub location: Option<Location> = .None
+}
+
+/// Represents a link to an article or web page.
+@derive(std.Json, Eq, Show)
+pub struct InlineQueryResultArticle {
+    /// Type of the result, must be article
+    pub type: str = "article"
+    /// Unique identifier for this result, 1-64 Bytes
+    pub id: str = ""
+    /// Title of the result
+    pub title: str = ""
+    /// Content of the message to be sent
+    pub input_message_content: InputMessageContent = InputMessageContent.Text(InputTextMessageContent {})
+    /// Inline keyboard attached to the message
+    @std.Json(omit_empty) pub reply_markup: Option<InlineKeyboardMarkup> = .None
+    /// URL of the result
+    @std.Json(omit_empty) pub url: Option<str> = .None
+    /// Short description of the result
+    @std.Json(omit_empty) pub description: Option<str> = .None
+    /// Url of the thumbnail for the result
+    @std.Json(omit_empty) pub thumbnail_url: Option<str> = .None
+    /// Thumbnail width
+    @std.Json(omit_empty) pub thumbnail_width: Option<i64> = .None
+    /// Thumbnail height
+    @std.Json(omit_empty) pub thumbnail_height: Option<i64> = .None
+}
+
+/// Represents a link to a photo.
+@derive(std.Json, Eq, Show)
+pub struct InlineQueryResultPhoto {
+    /// Type of the result, must be photo
+    pub type: str = "photo"
+    /// Unique identifier for this result, 1-64 bytes
+    pub id: str = ""
+    /// A valid URL of the photo.
+    pub photo_url: str = ""
+    /// URL of the thumbnail for the photo
+    pub thumbnail_url: str = ""
+    /// Width of the photo
+    @std.Json(omit_empty) pub photo_width: Option<i64> = .None
+    /// Height of the photo
+    @std.Json(omit_empty) pub photo_height: Option<i64> = .None
+    /// Title for the result
+    @std.Json(omit_empty) pub title: Option<str> = .None
+    /// Short description of the result
+    @std.Json(omit_empty) pub description: Option<str> = .None
+    /// Caption of the photo to be sent, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Pass True if the caption must be shown above the message media
+    @std.Json(omit_empty) pub show_caption_above_media: Option<bool> = .None
+    /// Mode for parsing entities in the photo caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Inline keyboard attached to the message
+    @std.Json(omit_empty) pub reply_markup: Option<InlineKeyboardMarkup> = .None
+    /// Content of the message to be sent instead of the photo
+    @std.Json(omit_empty) pub input_message_content: Option<InputMessageContent> = .None
+}
+
+/// Represents a link to an animated GIF file.
+@derive(std.Json, Eq, Show)
+pub struct InlineQueryResultGif {
+    /// Type of the result, must be gif
+    pub type: str = "gif"
+    /// Unique identifier for this result, 1-64 bytes
+    pub id: str = ""
+    /// A valid URL for the GIF file
+    pub gif_url: str = ""
+    /// Width of the GIF
+    @std.Json(omit_empty) pub gif_width: Option<i64> = .None
+    /// Height of the GIF
+    @std.Json(omit_empty) pub gif_height: Option<i64> = .None
+    /// Duration of the GIF in seconds
+    @std.Json(omit_empty) pub gif_duration: Option<i64> = .None
+    /// URL of the static (JPEG or GIF) or animated (MPEG4) thumbnail for the result
+    pub thumbnail_url: str = ""
+    /// MIME type of the thumbnail, must be one of “image/jpeg”, “image/gif”, or “video/mp4”.
+    @std.Json(omit_empty) pub thumbnail_mime_type: Option<str> = .None
+    /// Title for the result
+    @std.Json(omit_empty) pub title: Option<str> = .None
+    /// Caption of the GIF file to be sent, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Pass True if the caption must be shown above the message media
+    @std.Json(omit_empty) pub show_caption_above_media: Option<bool> = .None
+    /// Mode for parsing entities in the caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Inline keyboard attached to the message
+    @std.Json(omit_empty) pub reply_markup: Option<InlineKeyboardMarkup> = .None
+    /// Content of the message to be sent instead of the GIF animation
+    @std.Json(omit_empty) pub input_message_content: Option<InputMessageContent> = .None
+}
+
+/// Represents a link to a video animation (H.264/MPEG-4 AVC video without sound).
+@derive(std.Json, Eq, Show)
+pub struct InlineQueryResultMpeg4Gif {
+    /// Type of the result, must be mpeg4_gif
+    pub type: str = "mpeg4_gif"
+    /// Unique identifier for this result, 1-64 bytes
+    pub id: str = ""
+    /// A valid URL for the MPEG4 file
+    pub mpeg4_url: str = ""
+    /// Video width
+    @std.Json(omit_empty) pub mpeg4_width: Option<i64> = .None
+    /// Video height
+    @std.Json(omit_empty) pub mpeg4_height: Option<i64> = .None
+    /// Video duration in seconds
+    @std.Json(omit_empty) pub mpeg4_duration: Option<i64> = .None
+    /// URL of the static (JPEG or GIF) or animated (MPEG4) thumbnail for the result
+    pub thumbnail_url: str = ""
+    /// MIME type of the thumbnail, must be one of “image/jpeg”, “image/gif”, or “video/mp4”.
+    @std.Json(omit_empty) pub thumbnail_mime_type: Option<str> = .None
+    /// Title for the result
+    @std.Json(omit_empty) pub title: Option<str> = .None
+    /// Caption of the MPEG-4 file to be sent, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Pass True if the caption must be shown above the message media
+    @std.Json(omit_empty) pub show_caption_above_media: Option<bool> = .None
+    /// Mode for parsing entities in the caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Inline keyboard attached to the message
+    @std.Json(omit_empty) pub reply_markup: Option<InlineKeyboardMarkup> = .None
+    /// Content of the message to be sent instead of the video animation
+    @std.Json(omit_empty) pub input_message_content: Option<InputMessageContent> = .None
+}
+
+/// Represents a link to a page containing an embedded video player or a video file.
+@derive(std.Json, Eq, Show)
+pub struct InlineQueryResultVideo {
+    /// Type of the result, must be video
+    pub type: str = "video"
+    /// Unique identifier for this result, 1-64 bytes
+    pub id: str = ""
+    /// A valid URL for the embedded video player or video file
+    pub video_url: str = ""
+    /// MIME type of the content of the video URL, “text/html” or “video/mp4”
+    pub mime_type: str = ""
+    /// URL of the thumbnail (JPEG only) for the video
+    pub thumbnail_url: str = ""
+    /// Title for the result
+    pub title: str = ""
+    /// Caption of the video to be sent, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Pass True if the caption must be shown above the message media
+    @std.Json(omit_empty) pub show_caption_above_media: Option<bool> = .None
+    /// Mode for parsing entities in the video caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Video width
+    @std.Json(omit_empty) pub video_width: Option<i64> = .None
+    /// Video height
+    @std.Json(omit_empty) pub video_height: Option<i64> = .None
+    /// Video duration in seconds
+    @std.Json(omit_empty) pub video_duration: Option<i64> = .None
+    /// Short description of the result
+    @std.Json(omit_empty) pub description: Option<str> = .None
+    /// Inline keyboard attached to the message
+    @std.Json(omit_empty) pub reply_markup: Option<InlineKeyboardMarkup> = .None
+    /// Content of the message to be sent instead of the video.
+    @std.Json(omit_empty) pub input_message_content: Option<InputMessageContent> = .None
+}
+
+/// Represents a link to an MP3 audio file.
+@derive(std.Json, Eq, Show)
+pub struct InlineQueryResultAudio {
+    /// Type of the result, must be audio
+    pub type: str = "audio"
+    /// Unique identifier for this result, 1-64 bytes
+    pub id: str = ""
+    /// A valid URL for the audio file
+    pub audio_url: str = ""
+    /// Title
+    pub title: str = ""
+    /// Caption, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Mode for parsing entities in the audio caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Performer
+    @std.Json(omit_empty) pub performer: Option<str> = .None
+    /// Audio duration in seconds
+    @std.Json(omit_empty) pub audio_duration: Option<i64> = .None
+    /// Inline keyboard attached to the message
+    @std.Json(omit_empty) pub reply_markup: Option<InlineKeyboardMarkup> = .None
+    /// Content of the message to be sent instead of the audio
+    @std.Json(omit_empty) pub input_message_content: Option<InputMessageContent> = .None
+}
+
+/// Represents a link to a voice recording in an .OGG container encoded with OPUS.
+@derive(std.Json, Eq, Show)
+pub struct InlineQueryResultVoice {
+    /// Type of the result, must be voice
+    pub type: str = "voice"
+    /// Unique identifier for this result, 1-64 bytes
+    pub id: str = ""
+    /// A valid URL for the voice recording
+    pub voice_url: str = ""
+    /// Recording title
+    pub title: str = ""
+    /// Caption, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Mode for parsing entities in the voice message caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Recording duration in seconds
+    @std.Json(omit_empty) pub voice_duration: Option<i64> = .None
+    /// Inline keyboard attached to the message
+    @std.Json(omit_empty) pub reply_markup: Option<InlineKeyboardMarkup> = .None
+    /// Content of the message to be sent instead of the voice recording
+    @std.Json(omit_empty) pub input_message_content: Option<InputMessageContent> = .None
+}
+
+/// Represents a link to a file.
+@derive(std.Json, Eq, Show)
+pub struct InlineQueryResultDocument {
+    /// Type of the result, must be document
+    pub type: str = "document"
+    /// Unique identifier for this result, 1-64 bytes
+    pub id: str = ""
+    /// Title for the result
+    pub title: str = ""
+    /// Caption of the document to be sent, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Mode for parsing entities in the document caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// A valid URL for the file
+    pub document_url: str = ""
+    /// MIME type of the content of the file, either “application/pdf” or “application/zip”
+    pub mime_type: str = ""
+    /// Short description of the result
+    @std.Json(omit_empty) pub description: Option<str> = .None
+    /// Inline keyboard attached to the message
+    @std.Json(omit_empty) pub reply_markup: Option<InlineKeyboardMarkup> = .None
+    /// Content of the message to be sent instead of the file
+    @std.Json(omit_empty) pub input_message_content: Option<InputMessageContent> = .None
+    /// URL of the thumbnail (JPEG only) for the file
+    @std.Json(omit_empty) pub thumbnail_url: Option<str> = .None
+    /// Thumbnail width
+    @std.Json(omit_empty) pub thumbnail_width: Option<i64> = .None
+    /// Thumbnail height
+    @std.Json(omit_empty) pub thumbnail_height: Option<i64> = .None
+}
+
+/// Represents a location on a map.
+@derive(std.Json, Eq, Show)
+pub struct InlineQueryResultLocation {
+    /// Type of the result, must be location
+    pub type: str = "location"
+    /// Unique identifier for this result, 1-64 Bytes
+    pub id: str = ""
+    /// Location latitude in degrees
+    pub latitude: f64 = 0.0
+    /// Location longitude in degrees
+    pub longitude: f64 = 0.0
+    /// Location title
+    pub title: str = ""
+    /// The radius of uncertainty for the location, measured in meters; 0-1500
+    @std.Json(omit_empty) pub horizontal_accuracy: Option<f64> = .None
+    /// Period in seconds during which the location can be updated, must be between 60 and 86400, or
+    /// 0x7FFFFFFF for live locations that can be edited indefinitely
+    @std.Json(omit_empty) pub live_period: Option<i64> = .None
+    /// For live locations, a direction in which the user is moving, in degrees.
+    @std.Json(omit_empty) pub heading: Option<i64> = .None
+    /// For live locations, a maximum distance for proximity alerts about approaching another chat
+    /// member, in meters.
+    @std.Json(omit_empty) pub proximity_alert_radius: Option<i64> = .None
+    /// Inline keyboard attached to the message
+    @std.Json(omit_empty) pub reply_markup: Option<InlineKeyboardMarkup> = .None
+    /// Content of the message to be sent instead of the location
+    @std.Json(omit_empty) pub input_message_content: Option<InputMessageContent> = .None
+    /// Url of the thumbnail for the result
+    @std.Json(omit_empty) pub thumbnail_url: Option<str> = .None
+    /// Thumbnail width
+    @std.Json(omit_empty) pub thumbnail_width: Option<i64> = .None
+    /// Thumbnail height
+    @std.Json(omit_empty) pub thumbnail_height: Option<i64> = .None
+}
+
+/// Represents a venue.
+@derive(std.Json, Eq, Show)
+pub struct InlineQueryResultVenue {
+    /// Type of the result, must be venue
+    pub type: str = "venue"
+    /// Unique identifier for this result, 1-64 Bytes
+    pub id: str = ""
+    /// Latitude of the venue location in degrees
+    pub latitude: f64 = 0.0
+    /// Longitude of the venue location in degrees
+    pub longitude: f64 = 0.0
+    /// Title of the venue
+    pub title: str = ""
+    /// Address of the venue
+    pub address: str = ""
+    /// Foursquare identifier of the venue if known
+    @std.Json(omit_empty) pub foursquare_id: Option<str> = .None
+    /// Foursquare type of the venue, if known. (For example, “arts_entertainment/default”,
+    /// “arts_entertainment/aquarium” or “food/icecream”.)
+    @std.Json(omit_empty) pub foursquare_type: Option<str> = .None
+    /// Google Places identifier of the venue
+    @std.Json(omit_empty) pub google_place_id: Option<str> = .None
+    /// Google Places type of the venue. (See supported types.)
+    @std.Json(omit_empty) pub google_place_type: Option<str> = .None
+    /// Inline keyboard attached to the message
+    @std.Json(omit_empty) pub reply_markup: Option<InlineKeyboardMarkup> = .None
+    /// Content of the message to be sent instead of the venue
+    @std.Json(omit_empty) pub input_message_content: Option<InputMessageContent> = .None
+    /// Url of the thumbnail for the result
+    @std.Json(omit_empty) pub thumbnail_url: Option<str> = .None
+    /// Thumbnail width
+    @std.Json(omit_empty) pub thumbnail_width: Option<i64> = .None
+    /// Thumbnail height
+    @std.Json(omit_empty) pub thumbnail_height: Option<i64> = .None
+}
+
+/// Represents a contact with a phone number.
+@derive(std.Json, Eq, Show)
+pub struct InlineQueryResultContact {
+    /// Type of the result, must be contact
+    pub type: str = "contact"
+    /// Unique identifier for this result, 1-64 Bytes
+    pub id: str = ""
+    /// Contact's phone number
+    pub phone_number: str = ""
+    /// Contact's first name
+    pub first_name: str = ""
+    /// Contact's last name
+    @std.Json(omit_empty) pub last_name: Option<str> = .None
+    /// Additional data about the contact in the form of a vCard, 0-2048 bytes
+    @std.Json(omit_empty) pub vcard: Option<str> = .None
+    /// Inline keyboard attached to the message
+    @std.Json(omit_empty) pub reply_markup: Option<InlineKeyboardMarkup> = .None
+    /// Content of the message to be sent instead of the contact
+    @std.Json(omit_empty) pub input_message_content: Option<InputMessageContent> = .None
+    /// Url of the thumbnail for the result
+    @std.Json(omit_empty) pub thumbnail_url: Option<str> = .None
+    /// Thumbnail width
+    @std.Json(omit_empty) pub thumbnail_width: Option<i64> = .None
+    /// Thumbnail height
+    @std.Json(omit_empty) pub thumbnail_height: Option<i64> = .None
+}
+
+/// Represents a Game.
+@derive(std.Json, Eq, Show)
+pub struct InlineQueryResultGame {
+    /// Type of the result, must be game
+    pub type: str = "game"
+    /// Unique identifier for this result, 1-64 bytes
+    pub id: str = ""
+    /// Short name of the game
+    pub game_short_name: str = ""
+    /// Inline keyboard attached to the message
+    @std.Json(omit_empty) pub reply_markup: Option<InlineKeyboardMarkup> = .None
+}
+
+/// Represents a link to a photo stored on the Telegram servers.
+@derive(std.Json, Eq, Show)
+pub struct InlineQueryResultCachedPhoto {
+    /// Type of the result, must be photo
+    pub type: str = "photo"
+    /// Unique identifier for this result, 1-64 bytes
+    pub id: str = ""
+    /// A valid file identifier of the photo
+    pub photo_file_id: str = ""
+    /// Title for the result
+    @std.Json(omit_empty) pub title: Option<str> = .None
+    /// Short description of the result
+    @std.Json(omit_empty) pub description: Option<str> = .None
+    /// Caption of the photo to be sent, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Pass True if the caption must be shown above the message media
+    @std.Json(omit_empty) pub show_caption_above_media: Option<bool> = .None
+    /// Mode for parsing entities in the photo caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Inline keyboard attached to the message
+    @std.Json(omit_empty) pub reply_markup: Option<InlineKeyboardMarkup> = .None
+    /// Content of the message to be sent instead of the photo
+    @std.Json(omit_empty) pub input_message_content: Option<InputMessageContent> = .None
+}
+
+/// Represents a link to an animated GIF file stored on the Telegram servers.
+@derive(std.Json, Eq, Show)
+pub struct InlineQueryResultCachedGif {
+    /// Type of the result, must be gif
+    pub type: str = "gif"
+    /// Unique identifier for this result, 1-64 bytes
+    pub id: str = ""
+    /// A valid file identifier for the GIF file
+    pub gif_file_id: str = ""
+    /// Title for the result
+    @std.Json(omit_empty) pub title: Option<str> = .None
+    /// Caption of the GIF file to be sent, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Pass True if the caption must be shown above the message media
+    @std.Json(omit_empty) pub show_caption_above_media: Option<bool> = .None
+    /// Mode for parsing entities in the caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Inline keyboard attached to the message
+    @std.Json(omit_empty) pub reply_markup: Option<InlineKeyboardMarkup> = .None
+    /// Content of the message to be sent instead of the GIF animation
+    @std.Json(omit_empty) pub input_message_content: Option<InputMessageContent> = .None
+}
+
+/// Represents a link to a video animation (H.264/MPEG-4 AVC video without sound) stored on the
+/// Telegram servers.
+@derive(std.Json, Eq, Show)
+pub struct InlineQueryResultCachedMpeg4Gif {
+    /// Type of the result, must be mpeg4_gif
+    pub type: str = "mpeg4_gif"
+    /// Unique identifier for this result, 1-64 bytes
+    pub id: str = ""
+    /// A valid file identifier for the MPEG4 file
+    pub mpeg4_file_id: str = ""
+    /// Title for the result
+    @std.Json(omit_empty) pub title: Option<str> = .None
+    /// Caption of the MPEG-4 file to be sent, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Pass True if the caption must be shown above the message media
+    @std.Json(omit_empty) pub show_caption_above_media: Option<bool> = .None
+    /// Mode for parsing entities in the caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Inline keyboard attached to the message
+    @std.Json(omit_empty) pub reply_markup: Option<InlineKeyboardMarkup> = .None
+    /// Content of the message to be sent instead of the video animation
+    @std.Json(omit_empty) pub input_message_content: Option<InputMessageContent> = .None
+}
+
+/// Represents a link to a sticker stored on the Telegram servers.
+@derive(std.Json, Eq, Show)
+pub struct InlineQueryResultCachedSticker {
+    /// Type of the result, must be sticker
+    pub type: str = "sticker"
+    /// Unique identifier for this result, 1-64 bytes
+    pub id: str = ""
+    /// A valid file identifier of the sticker
+    pub sticker_file_id: str = ""
+    /// Inline keyboard attached to the message
+    @std.Json(omit_empty) pub reply_markup: Option<InlineKeyboardMarkup> = .None
+    /// Content of the message to be sent instead of the sticker
+    @std.Json(omit_empty) pub input_message_content: Option<InputMessageContent> = .None
+}
+
+/// Represents a link to a file stored on the Telegram servers.
+@derive(std.Json, Eq, Show)
+pub struct InlineQueryResultCachedDocument {
+    /// Type of the result, must be document
+    pub type: str = "document"
+    /// Unique identifier for this result, 1-64 bytes
+    pub id: str = ""
+    /// Title for the result
+    pub title: str = ""
+    /// A valid file identifier for the file
+    pub document_file_id: str = ""
+    /// Short description of the result
+    @std.Json(omit_empty) pub description: Option<str> = .None
+    /// Caption of the document to be sent, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Mode for parsing entities in the document caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Inline keyboard attached to the message
+    @std.Json(omit_empty) pub reply_markup: Option<InlineKeyboardMarkup> = .None
+    /// Content of the message to be sent instead of the file
+    @std.Json(omit_empty) pub input_message_content: Option<InputMessageContent> = .None
+}
+
+/// Represents a link to a video file stored on the Telegram servers.
+@derive(std.Json, Eq, Show)
+pub struct InlineQueryResultCachedVideo {
+    /// Type of the result, must be video
+    pub type: str = "video"
+    /// Unique identifier for this result, 1-64 bytes
+    pub id: str = ""
+    /// A valid file identifier for the video file
+    pub video_file_id: str = ""
+    /// Title for the result
+    pub title: str = ""
+    /// Short description of the result
+    @std.Json(omit_empty) pub description: Option<str> = .None
+    /// Caption of the video to be sent, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Pass True if the caption must be shown above the message media
+    @std.Json(omit_empty) pub show_caption_above_media: Option<bool> = .None
+    /// Mode for parsing entities in the video caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Inline keyboard attached to the message
+    @std.Json(omit_empty) pub reply_markup: Option<InlineKeyboardMarkup> = .None
+    /// Content of the message to be sent instead of the video
+    @std.Json(omit_empty) pub input_message_content: Option<InputMessageContent> = .None
+}
+
+/// Represents a link to a voice message stored on the Telegram servers.
+@derive(std.Json, Eq, Show)
+pub struct InlineQueryResultCachedVoice {
+    /// Type of the result, must be voice
+    pub type: str = "voice"
+    /// Unique identifier for this result, 1-64 bytes
+    pub id: str = ""
+    /// A valid file identifier for the voice message
+    pub voice_file_id: str = ""
+    /// Voice message title
+    pub title: str = ""
+    /// Caption, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Mode for parsing entities in the voice message caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Inline keyboard attached to the message
+    @std.Json(omit_empty) pub reply_markup: Option<InlineKeyboardMarkup> = .None
+    /// Content of the message to be sent instead of the voice message
+    @std.Json(omit_empty) pub input_message_content: Option<InputMessageContent> = .None
+}
+
+/// Represents a link to an MP3 audio file stored on the Telegram servers.
+@derive(std.Json, Eq, Show)
+pub struct InlineQueryResultCachedAudio {
+    /// Type of the result, must be audio
+    pub type: str = "audio"
+    /// Unique identifier for this result, 1-64 bytes
+    pub id: str = ""
+    /// A valid file identifier for the audio file
+    pub audio_file_id: str = ""
+    /// Caption, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Mode for parsing entities in the audio caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Inline keyboard attached to the message
+    @std.Json(omit_empty) pub reply_markup: Option<InlineKeyboardMarkup> = .None
+    /// Content of the message to be sent instead of the audio
+    @std.Json(omit_empty) pub input_message_content: Option<InputMessageContent> = .None
+}
+
+/// Represents the content of a text message to be sent as the result of an inline query.
+@derive(std.Json, Eq, Show)
+pub struct InputTextMessageContent {
+    /// Text of the message to be sent, 1-4096 characters
+    pub message_text: str = ""
+    /// Mode for parsing entities in the message text.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in message text, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub entities: Option<Vec<MessageEntity>> = .None
+    /// Link preview generation options for the message
+    @std.Json(omit_empty) pub link_preview_options: Option<LinkPreviewOptions> = .None
+}
+
+/// Represents the content of a rich message to be sent as the result of an inline query.
+@derive(std.Json, Eq, Show)
+pub struct InputRichMessageContent {
+    /// The message to be sent.
+    pub rich_message: InputRichMessage = InputRichMessage {}
+}
+
+/// Represents the content of a location message to be sent as the result of an inline query.
+@derive(std.Json, Eq, Show, Copy)
+pub struct InputLocationMessageContent {
+    /// Latitude of the location in degrees
+    pub latitude: f64 = 0.0
+    /// Longitude of the location in degrees
+    pub longitude: f64 = 0.0
+    /// The radius of uncertainty for the location, measured in meters; 0-1500
+    @std.Json(omit_empty) pub horizontal_accuracy: Option<f64> = .None
+    /// Period in seconds during which the location can be updated, must be between 60 and 86400, or
+    /// 0x7FFFFFFF for live locations that can be edited indefinitely
+    @std.Json(omit_empty) pub live_period: Option<i64> = .None
+    /// For live locations, a direction in which the user is moving, in degrees.
+    @std.Json(omit_empty) pub heading: Option<i64> = .None
+    /// For live locations, a maximum distance for proximity alerts about approaching another chat
+    /// member, in meters.
+    @std.Json(omit_empty) pub proximity_alert_radius: Option<i64> = .None
+}
+
+/// Represents the content of a venue message to be sent as the result of an inline query.
+@derive(std.Json, Eq, Show)
+pub struct InputVenueMessageContent {
+    /// Latitude of the venue in degrees
+    pub latitude: f64 = 0.0
+    /// Longitude of the venue in degrees
+    pub longitude: f64 = 0.0
+    /// Name of the venue
+    pub title: str = ""
+    /// Address of the venue
+    pub address: str = ""
+    /// Foursquare identifier of the venue, if known
+    @std.Json(omit_empty) pub foursquare_id: Option<str> = .None
+    /// Foursquare type of the venue, if known. (For example, “arts_entertainment/default”,
+    /// “arts_entertainment/aquarium” or “food/icecream”.)
+    @std.Json(omit_empty) pub foursquare_type: Option<str> = .None
+    /// Google Places identifier of the venue
+    @std.Json(omit_empty) pub google_place_id: Option<str> = .None
+    /// Google Places type of the venue. (See supported types.)
+    @std.Json(omit_empty) pub google_place_type: Option<str> = .None
+}
+
+/// Represents the content of a contact message to be sent as the result of an inline query.
+@derive(std.Json, Eq, Show)
+pub struct InputContactMessageContent {
+    /// Contact's phone number
+    pub phone_number: str = ""
+    /// Contact's first name
+    pub first_name: str = ""
+    /// Contact's last name
+    @std.Json(omit_empty) pub last_name: Option<str> = .None
+    /// Additional data about the contact in the form of a vCard, 0-2048 bytes
+    @std.Json(omit_empty) pub vcard: Option<str> = .None
+}
+
+/// Represents the content of an invoice message to be sent as the result of an inline query.
+@derive(std.Json, Eq, Show)
+pub struct InputInvoiceMessageContent {
+    /// Product name, 1-32 characters
+    pub title: str = ""
+    /// Product description, 1-255 characters
+    pub description: str = ""
+    /// Bot-defined invoice payload, 1-128 bytes.
+    pub payload: str = ""
+    /// Payment provider token, obtained via `@BotFather`.
+    @std.Json(omit_empty) pub provider_token: Option<str> = .None
+    /// Three-letter ISO 4217 currency code, see more on currencies.
+    pub currency: str = ""
+    /// Price breakdown, a JSON-serialized list of components (e.g. product price, tax, discount,
+    /// delivery cost, delivery tax, bonus, etc.).
+    pub prices: Vec<LabeledPrice> = Vec.new<LabeledPrice>()
+    /// The maximum accepted amount for tips in the smallest units of the currency (integer, not
+    /// float/double).
+    @std.Json(omit_empty) pub max_tip_amount: Option<i64> = .None
+    /// An Array of suggested amounts of tip in the smallest units of the currency (integer, not
+    /// float/double).
+    @std.Json(omit_empty) pub suggested_tip_amounts: Option<Vec<i64>> = .None
+    /// Data about the invoice, which will be shared with the payment provider.
+    @std.Json(omit_empty) pub provider_data: Option<str> = .None
+    /// URL of the product photo for the invoice.
+    @std.Json(omit_empty) pub photo_url: Option<str> = .None
+    /// Photo size in bytes
+    @std.Json(omit_empty) pub photo_size: Option<i64> = .None
+    /// Photo width
+    @std.Json(omit_empty) pub photo_width: Option<i64> = .None
+    /// Photo height
+    @std.Json(omit_empty) pub photo_height: Option<i64> = .None
+    /// Pass True if you require the user's full name to complete the order.
+    @std.Json(omit_empty) pub need_name: Option<bool> = .None
+    /// Pass True if you require the user's phone number to complete the order.
+    @std.Json(omit_empty) pub need_phone_number: Option<bool> = .None
+    /// Pass True if you require the user's email address to complete the order.
+    @std.Json(omit_empty) pub need_email: Option<bool> = .None
+    /// Pass True if you require the user's shipping address to complete the order.
+    @std.Json(omit_empty) pub need_shipping_address: Option<bool> = .None
+    /// Pass True if the user's phone number should be sent to provider.
+    @std.Json(omit_empty) pub send_phone_number_to_provider: Option<bool> = .None
+    /// Pass True if the user's email address should be sent to provider.
+    @std.Json(omit_empty) pub send_email_to_provider: Option<bool> = .None
+    /// Pass True if the final price depends on the shipping method.
+    @std.Json(omit_empty) pub is_flexible: Option<bool> = .None
+}
+
+/// Represents the content of a message with an HTML widget to be sent as the result of an inline
+/// query.
+@derive(std.Json, Eq, Show)
+pub struct InputWidgetMessageContent {
+    /// HTML code of the widget, 1-32768 bytes.
+    pub html: str = ""
+    /// Width of the widget in logical pixels; omit if the widget must occupy the whole width of the
+    /// message bubble.
+    @std.Json(omit_empty) pub width: Option<i64> = .None
+    /// Height of the widget in logical pixels; omit if the height of the widget isn't fixed.
+    @std.Json(omit_empty) pub height: Option<i64> = .None
+    /// Public data of the widget, 0-1024 bytes, which will be available wherever the widget is
+    /// shown.
+    @std.Json(omit_empty) pub public_data: Option<str> = .None
+    /// Data of the widget, which is specific to the message, 0-1024 bytes
+    @std.Json(omit_empty) pub chat_data: Option<str> = .None
+    /// Widget caption, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Mode for parsing entities in the widget caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Pass True if the caption must be shown above the widget
+    @std.Json(omit_empty) pub show_caption_above_media: Option<bool> = .None
+    /// Pass True to allow the widget to send queries to the bot
+    @std.Json(omit_empty) pub allow_queries: Option<bool> = .None
+    /// Pass True to create a shared widget.
+    @std.Json(omit_empty) pub is_shared: Option<bool> = .None
+}
+
+/// Represents the content of a message with a shared widget to be sent as the result of an inline
+/// query.
+@derive(std.Json, Eq, Show)
+pub struct InputSharedWidgetMessageContent {
+    /// Unique identifier of the shared widget created by the bot
+    pub widget_id: str = ""
+    /// Data of the widget, which is specific to the message, 0-1024 bytes
+    @std.Json(omit_empty) pub chat_data: Option<str> = .None
+    /// Widget caption, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Mode for parsing entities in the widget caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Pass True if the caption must be shown above the widget
+    @std.Json(omit_empty) pub show_caption_above_media: Option<bool> = .None
+}
+
+/// Represents a result of an inline query that was chosen by the user and sent to their chat
+/// partner.
+@derive(std.Json, Eq, Show)
+pub struct ChosenInlineResult {
+    /// The unique identifier for the result that was chosen
+    pub result_id: str = ""
+    /// The user that chose the result
+    pub from: User = User {}
+    /// Sender location, only for bots that enabled user location requests via `@BotFather` or using
+    /// the parameter needs_inline_query_location of the method setMySettings
+    @std.Json(omit_empty) pub location: Option<Location> = .None
+    /// Identifier of the sent inline message.
+    @std.Json(omit_empty) pub inline_message_id: Option<str> = .None
+    /// The query that was used to obtain the result
+    pub query: str = ""
+}
+
+/// This object represents a button to be shown above inline query results.
+@derive(std.Json, Eq, Show)
+pub struct InlineQueryResultsButton {
+    /// Label text on the button
+    pub text: str = ""
+    /// Description of the Web App that will be launched when the user presses the button.
+    @std.Json(omit_empty) pub web_app: Option<WebAppInfo> = .None
+    /// Deep-linking parameter for the /start message sent to the bot when a user presses the
+    /// button. 1-64 characters, only `A-Z`, `a-z`, `0-9`, `_` and `-` are allowed.
+    @std.Json(omit_empty) pub start_parameter: Option<str> = .None
+}
+
+/// This object represents one result of an inline query.
+@derive(Eq, Show)
+pub enum InlineQueryResult {
+    CachedAudio(InlineQueryResultCachedAudio),
+    CachedDocument(InlineQueryResultCachedDocument),
+    CachedGif(InlineQueryResultCachedGif),
+    CachedMpeg4Gif(InlineQueryResultCachedMpeg4Gif),
+    CachedPhoto(InlineQueryResultCachedPhoto),
+    CachedSticker(InlineQueryResultCachedSticker),
+    CachedVideo(InlineQueryResultCachedVideo),
+    CachedVoice(InlineQueryResultCachedVoice),
+    Article(InlineQueryResultArticle),
+    Audio(InlineQueryResultAudio),
+    Contact(InlineQueryResultContact),
+    Game(InlineQueryResultGame),
+    Document(InlineQueryResultDocument),
+    Gif(InlineQueryResultGif),
+    Location(InlineQueryResultLocation),
+    Mpeg4Gif(InlineQueryResultMpeg4Gif),
+    Photo(InlineQueryResultPhoto),
+    Venue(InlineQueryResultVenue),
+    Video(InlineQueryResultVideo),
+    Voice(InlineQueryResultVoice),
+}
+
+impl std.Json for InlineQueryResult {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .CachedAudio(inner) => inner.to_json(mut out, mut at),
+            .CachedDocument(inner) => inner.to_json(mut out, mut at),
+            .CachedGif(inner) => inner.to_json(mut out, mut at),
+            .CachedMpeg4Gif(inner) => inner.to_json(mut out, mut at),
+            .CachedPhoto(inner) => inner.to_json(mut out, mut at),
+            .CachedSticker(inner) => inner.to_json(mut out, mut at),
+            .CachedVideo(inner) => inner.to_json(mut out, mut at),
+            .CachedVoice(inner) => inner.to_json(mut out, mut at),
+            .Article(inner) => inner.to_json(mut out, mut at),
+            .Audio(inner) => inner.to_json(mut out, mut at),
+            .Contact(inner) => inner.to_json(mut out, mut at),
+            .Game(inner) => inner.to_json(mut out, mut at),
+            .Document(inner) => inner.to_json(mut out, mut at),
+            .Gif(inner) => inner.to_json(mut out, mut at),
+            .Location(inner) => inner.to_json(mut out, mut at),
+            .Mpeg4Gif(inner) => inner.to_json(mut out, mut at),
+            .Photo(inner) => inner.to_json(mut out, mut at),
+            .Venue(inner) => inner.to_json(mut out, mut at),
+            .Video(inner) => inner.to_json(mut out, mut at),
+            .Voice(inner) => inner.to_json(mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } {
+        InlineQueryResult.from_json_at(bytes, mut at, 0)?
+    }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let value = std.json.Value.from_json_at(bytes, mut at, depth)?
+        if looks_like(value, "type", "venue", ["id", "latitude", "longitude", "title", "address"]) {
+            return .Venue(std.json.decode<InlineQueryResultVenue>(value.encode())?)
+        }
+        if looks_like(value, "type", "video", ["id", "video_url", "mime_type", "thumbnail_url", "title"]) {
+            return .Video(std.json.decode<InlineQueryResultVideo>(value.encode())?)
+        }
+        if looks_like(value, "type", "document", ["id", "title", "document_url", "mime_type"]) {
+            return .Document(std.json.decode<InlineQueryResultDocument>(value.encode())?)
+        }
+        if looks_like(value, "type", "location", ["id", "latitude", "longitude", "title"]) {
+            return .Location(std.json.decode<InlineQueryResultLocation>(value.encode())?)
+        }
+        if looks_like(value, "type", "document", ["id", "title", "document_file_id"]) {
+            return .CachedDocument(std.json.decode<InlineQueryResultCachedDocument>(value.encode())?)
+        }
+        if looks_like(value, "type", "video", ["id", "video_file_id", "title"]) {
+            return .CachedVideo(std.json.decode<InlineQueryResultCachedVideo>(value.encode())?)
+        }
+        if looks_like(value, "type", "voice", ["id", "voice_file_id", "title"]) {
+            return .CachedVoice(std.json.decode<InlineQueryResultCachedVoice>(value.encode())?)
+        }
+        if looks_like(value, "type", "article", ["id", "title", "input_message_content"]) {
+            return .Article(std.json.decode<InlineQueryResultArticle>(value.encode())?)
+        }
+        if looks_like(value, "type", "audio", ["id", "audio_url", "title"]) {
+            return .Audio(std.json.decode<InlineQueryResultAudio>(value.encode())?)
+        }
+        if looks_like(value, "type", "contact", ["id", "phone_number", "first_name"]) {
+            return .Contact(std.json.decode<InlineQueryResultContact>(value.encode())?)
+        }
+        if looks_like(value, "type", "gif", ["id", "gif_url", "thumbnail_url"]) {
+            return .Gif(std.json.decode<InlineQueryResultGif>(value.encode())?)
+        }
+        if looks_like(value, "type", "mpeg4_gif", ["id", "mpeg4_url", "thumbnail_url"]) {
+            return .Mpeg4Gif(std.json.decode<InlineQueryResultMpeg4Gif>(value.encode())?)
+        }
+        if looks_like(value, "type", "photo", ["id", "photo_url", "thumbnail_url"]) {
+            return .Photo(std.json.decode<InlineQueryResultPhoto>(value.encode())?)
+        }
+        if looks_like(value, "type", "voice", ["id", "voice_url", "title"]) {
+            return .Voice(std.json.decode<InlineQueryResultVoice>(value.encode())?)
+        }
+        if looks_like(value, "type", "audio", ["id", "audio_file_id"]) {
+            return .CachedAudio(std.json.decode<InlineQueryResultCachedAudio>(value.encode())?)
+        }
+        if looks_like(value, "type", "gif", ["id", "gif_file_id"]) {
+            return .CachedGif(std.json.decode<InlineQueryResultCachedGif>(value.encode())?)
+        }
+        if looks_like(value, "type", "mpeg4_gif", ["id", "mpeg4_file_id"]) {
+            return .CachedMpeg4Gif(std.json.decode<InlineQueryResultCachedMpeg4Gif>(value.encode())?)
+        }
+        if looks_like(value, "type", "photo", ["id", "photo_file_id"]) {
+            return .CachedPhoto(std.json.decode<InlineQueryResultCachedPhoto>(value.encode())?)
+        }
+        if looks_like(value, "type", "sticker", ["id", "sticker_file_id"]) {
+            return .CachedSticker(std.json.decode<InlineQueryResultCachedSticker>(value.encode())?)
+        }
+        if looks_like(value, "type", "game", ["id", "game_short_name"]) {
+            return .Game(std.json.decode<InlineQueryResultGame>(value.encode())?)
+        }
+        fail std.json.Bad { at: 0, expected: "InlineQueryResult", found: .Missing }
+    }
+    fn absent() -> Self fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, expected: "InlineQueryResult", found: .Missing }
+    }
+}
+
+/// This object represents the content of a message to be sent as a result of an inline query.
+@derive(Eq, Show)
+pub enum InputMessageContent {
+    Text(InputTextMessageContent),
+    Rich(InputRichMessageContent),
+    Location(InputLocationMessageContent),
+    Venue(InputVenueMessageContent),
+    Contact(InputContactMessageContent),
+    Invoice(InputInvoiceMessageContent),
+    Widget(InputWidgetMessageContent),
+    SharedWidget(InputSharedWidgetMessageContent),
+}
+
+impl std.Json for InputMessageContent {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .Text(inner) => inner.to_json(mut out, mut at),
+            .Rich(inner) => inner.to_json(mut out, mut at),
+            .Location(inner) => inner.to_json(mut out, mut at),
+            .Venue(inner) => inner.to_json(mut out, mut at),
+            .Contact(inner) => inner.to_json(mut out, mut at),
+            .Invoice(inner) => inner.to_json(mut out, mut at),
+            .Widget(inner) => inner.to_json(mut out, mut at),
+            .SharedWidget(inner) => inner.to_json(mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } {
+        InputMessageContent.from_json_at(bytes, mut at, 0)?
+    }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let value = std.json.Value.from_json_at(bytes, mut at, depth)?
+        if looks_like(value, "", "", ["title", "description", "payload", "currency", "prices"]) {
+            return .Invoice(std.json.decode<InputInvoiceMessageContent>(value.encode())?)
+        }
+        if looks_like(value, "", "", ["latitude", "longitude", "title", "address"]) {
+            return .Venue(std.json.decode<InputVenueMessageContent>(value.encode())?)
+        }
+        if looks_like(value, "", "", ["latitude", "longitude"]) {
+            return .Location(std.json.decode<InputLocationMessageContent>(value.encode())?)
+        }
+        if looks_like(value, "", "", ["phone_number", "first_name"]) {
+            return .Contact(std.json.decode<InputContactMessageContent>(value.encode())?)
+        }
+        if looks_like(value, "", "", ["message_text"]) {
+            return .Text(std.json.decode<InputTextMessageContent>(value.encode())?)
+        }
+        if looks_like(value, "", "", ["rich_message"]) {
+            return .Rich(std.json.decode<InputRichMessageContent>(value.encode())?)
+        }
+        if looks_like(value, "", "", ["html"]) {
+            return .Widget(std.json.decode<InputWidgetMessageContent>(value.encode())?)
+        }
+        if looks_like(value, "", "", ["widget_id"]) {
+            return .SharedWidget(std.json.decode<InputSharedWidgetMessageContent>(value.encode())?)
+        }
+        fail std.json.Bad { at: 0, expected: "InputMessageContent", found: .Missing }
+    }
+    fn absent() -> Self fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, expected: "InputMessageContent", found: .Missing }
+    }
+}

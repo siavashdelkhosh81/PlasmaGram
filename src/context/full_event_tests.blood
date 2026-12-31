@@ -1,0 +1,56 @@
+namespace plasmagram
+
+/// An event with almost every kind of update filled in. Telegram never sends one like it, but it
+/// lets one test look at all the shortcuts.
+priv fn full_event() -> Event fails { std.json.Bad } {
+    event_of(std.json.decode<Update>(FULL_UPDATE)?)
+}
+
+/// An event with one kind of update from `full_event`.
+priv fn only(kind: str) -> Event fails { std.json.Bad } {
+    let full: std.json.Value = std.json.decode(FULL_UPDATE)?
+    let .Some(value) = full.get_view(kind) else {
+        fail std.json.Bad { at: 0, expected: "a kind of update", found: .Missing }
+    }
+    event_of(std.json.decode<Update>("{\"$kind\":${value.encode()}}")?)
+}
+
+/// The user, and the chat, in nearly every part of `full_event`.
+priv fn the_user() -> User { User { id: 42, first_name: "bot", is_bot: true } }
+priv fn the_chat() -> Chat { Chat { id: 100, type: "private" } }
+
+priv const FULL_UPDATE: str = r#"{
+    "message": {"message_id": 5, "text": "a", "from": {"id": 42, "first_name": "bot", "is_bot": true}, "chat": {"id": 100, "type": "private"}, "sender_chat": {"id": 100, "type": "private"}},
+    "edited_message": {"message_id": 5, "text": "a", "from": {"id": 42, "first_name": "bot", "is_bot": true}, "chat": {"id": 100, "type": "private"}, "sender_chat": {"id": 100, "type": "private"}},
+    "channel_post": {"message_id": 5, "text": "a", "from": {"id": 42, "first_name": "bot", "is_bot": true}, "chat": {"id": 100, "type": "private"}, "sender_chat": {"id": 100, "type": "private"}},
+    "edited_channel_post": {"message_id": 5, "text": "a", "from": {"id": 42, "first_name": "bot", "is_bot": true}, "chat": {"id": 100, "type": "private"}, "sender_chat": {"id": 100, "type": "private"}},
+    "business_connection": {"id": "conn", "user": {"id": 42, "first_name": "bot", "is_bot": true}, "is_enabled": true, "user_chat_id": 42, "date": 1112734},
+    "business_message": {"message_id": 5, "text": "a", "from": {"id": 42, "first_name": "bot", "is_bot": true}, "chat": {"id": 100, "type": "private"}, "sender_chat": {"id": 100, "type": "private"}},
+    "edited_business_message": {"message_id": 5, "text": "a", "from": {"id": 42, "first_name": "bot", "is_bot": true}, "chat": {"id": 100, "type": "private"}, "sender_chat": {"id": 100, "type": "private"}},
+    "deleted_business_messages": {"chat": {"id": 100, "type": "private"}, "message_ids": [0, 1, 2], "business_connection_id": "conn"},
+    "message_reaction": {
+        "chat": {"id": 100, "type": "private"}, "date": 42, "message_id": 2,
+        "old_reaction": [], "new_reaction": [{"type": "emoji", "emoji": "👍"}]
+    },
+    "message_reaction_count": {
+        "chat": {"id": 100, "type": "private"}, "date": 43, "message_id": 3,
+        "reactions": [{"type": {"type": "emoji", "emoji": "🍌"}, "total_count": 5}]
+    },
+    "inline_query": {"id": "b", "from": {"id": 42, "first_name": "bot", "is_bot": true}, "query": "iq"},
+    "chosen_inline_result": {"from": {"id": 42, "first_name": "bot", "is_bot": true}, "inline_message_id": "x", "result_id": "p"},
+    "callback_query": {
+        "data": "cb", "game_short_name": "game", "from": {"id": 42, "first_name": "bot", "is_bot": true}, "inline_message_id": "y",
+        "message": {"message_id": 5, "text": "a", "from": {"id": -999, "first_name": "bot", "is_bot": true}, "chat": {"id": 100, "type": "private"}, "sender_chat": {"id": 100, "type": "private"}}
+    },
+    "shipping_query": {"id": "d", "from": {"id": 42, "first_name": "bot", "is_bot": true}, "invoice_payload": "sq"},
+    "pre_checkout_query": {"id": "e", "from": {"id": 42, "first_name": "bot", "is_bot": true}, "invoice_payload": "pcq"},
+    "poll": {"id": "f"},
+    "poll_answer": {"poll_id": "g"},
+    "my_chat_member": {"date": 1, "from": {"id": 42, "first_name": "bot", "is_bot": true}, "chat": {"id": 100, "type": "private"}},
+    "chat_member": {"date": 2, "from": {"id": 42, "first_name": "bot", "is_bot": true}, "chat": {"id": 100, "type": "private"}},
+    "managed_bot": {"bot": {"id": 3}, "user": {"id": 42, "first_name": "bot", "is_bot": true}},
+    "chat_join_request": {"date": 3, "from": {"id": 42, "first_name": "bot", "is_bot": true}, "chat": {"id": 100, "type": "private"}},
+    "chat_boost": {"chat": {"id": 100, "type": "private"}, "boost": {"boost_id": "3", "source": {"user": {"id": 42, "first_name": "bot", "is_bot": true}}}},
+    "removed_chat_boost": {"chat": {"id": 100, "type": "private"}, "boost_id": "3", "source": {"user": {"id": 42, "first_name": "bot", "is_bot": true}}},
+    "subscription": {"user": {"id": 42, "first_name": "bot", "is_bot": true}, "invoice_payload": "payload", "state": "active"}
+}"#

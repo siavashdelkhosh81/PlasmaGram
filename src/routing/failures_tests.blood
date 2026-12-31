@@ -1,0 +1,80 @@
+namespace plasmagram
+
+@derive(Eq, Show) priv struct Damn { reason: str = "damn" }
+
+test "a handler failure keeps the error and says what it was" {
+    let failure = HandlerFailure { error: Damn { reason: "nope" }, event: text_event("test") }
+    assert "$failure".contains("nope")
+    assert failure.error == Damn { reason: "nope" }
+}
+
+test "a handler failure describes any kind of error" {
+    let text = HandlerFailure { error: "test", event: text_event("test") }
+    assert "$text".contains("test")
+    let number = HandlerFailure { error: 42i64, event: text_event("test") }
+    assert "$number".contains("42")
+
+    let long = HandlerFailure { error: "${"a".repeat(50)}bbb", event: text_event("test") }
+    assert "$long".contains("aaa")
+    assert !"$long".contains("bbb")
+}
+
+test "guard catches a failure of its routes" {
+    let messages: Vec<str> = []
+    let _ = Flow.run(text_event("test")) { mut flow =>
+        flow.guard<Damn>(
+            { _, failure =>
+                assert failure.error == Damn {}
+                messages.push("$failure")
+            },
+            { _ => try { fail Damn {} } },
+        )
+    }
+    assert messages.len() == 1
+    assert messages[0].contains("damn")
+}
+
+test "guard catches a failure of a handler in its routes" {
+    let messages: Vec<str> = []
+    let _ = Flow.run(text_event("test")) { mut flow =>
+        flow.guard<Damn>(
+            { _, failure =>
+                assert failure.error == Damn {}
+                messages.push("$failure")
+            },
+            { mut flow => try { flow.handle { _ => fail Damn {} }? } },
+        )
+    }
+    assert messages.len() == 1
+    assert messages[0].contains("damn")
+}
+
+test "guard leaves failures of later routes alone" {
+    let caught: u64 = 0
+    let result = try {
+        Flow.run(text_event("test")) { mut flow =>
+            flow.guard<Damn>({ _, _ => caught += 1 }, { _ => .Ok(()) })
+            flow.handle { _ => fail Damn { reason: "yay" } }?
+        }?
+    }
+    assert result is .Err(Damn { reason: "yay" })
+    assert caught == 0
+}
+
+test "the event goes on after a failure when on_failure passes" {
+    let seen: Vec<Event> = []
+    let _ = Flow.run(text_event("test")) { mut flow =>
+        flow.guard<Damn>(
+            { mut flow, _ => flow.pass() },
+            { mut flow => try { flow.handle { _ => fail Damn {} }? } },
+        )
+        flow.handle { mut flow => seen.push(flow.event.clone()) }
+    }
+    assert seen == [text_event("test")]
+}
+
+test "a long error is cut between characters" {
+    let failure = HandlerFailure { error: "é".repeat(60), event: text_event("test") }
+    assert "$failure".ends_with("é".repeat(50))
+    assert !"$failure".contains("é".repeat(51))
+}

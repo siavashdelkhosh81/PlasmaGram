@@ -1,0 +1,68 @@
+namespace plasmagram
+
+test "a form holds the values and the files" {
+    provide { std.sys.Random.Live, std.sys.MemFs, http.Client.Stub(.empty()) } {
+        assert_form_fits(Form.from_payload(document_payload())?)?
+    }
+}
+
+test "a payload can be made into a form again and again" {
+    provide { std.sys.Random.Live, std.sys.MemFs, http.Client.Stub(.empty()) } {
+        let payload = document_payload()
+        let boundaries: Vec<str> = []
+        for _ in 0..3 {
+            let form = Form.from_payload(payload)?
+            assert_form_fits(form)?
+            boundaries.push(form.content_type.clone())
+        }
+        assert boundaries[0] != boundaries[1]
+        assert boundaries[1] != boundaries[2]
+    }
+}
+
+test "a file name arrives whole, whatever is in it" {
+    provide { std.sys.Random.Live, std.sys.MemFs, http.Client.Stub(.empty()) } {
+        let file = Upload.from_bytes(b"abc").with_file_name(r#"a;b "c" \d.pdf"#)
+        let form = Form.from_payload(.Object([("document", .File(file))]))?
+        assert std.text.from_utf8_slice(form.body)?.contains(r#";filename="a;b \"c\" \\d.pdf""#)
+    }
+}
+
+priv fn document_payload() -> Payload {
+    let document = Upload.from_bytes(b"abc").with_file_name("my-file")
+    .Object([("chat_id", .Int(42)), ("document", .File(document))])
+}
+
+/// Checks the whole form. The boundary and the name of the file in it are random, so they are read
+/// from the form first.
+priv fn assert_form_fits(form: Form) fails { std.Malformed, std.NotFound } {
+    let body = std.text.from_utf8_slice(form.body)?
+    let boundary = text_after(form.content_type, "multipart/form-data; boundary=")?
+    let file_id = text_after(body, "attach://")?
+    assert boundary.len() >= 32
+    assert file_id.len() >= 16
+    let lines: Vec<str> = [
+        "--$boundary",
+        r#"content-disposition:form-data;name="chat_id""#,
+        "",
+        "42",
+        "--$boundary",
+        r#"content-disposition:form-data;name="document""#,
+        "",
+        "attach://$file_id",
+        "--$boundary",
+        "content-disposition:form-data;name=\"$file_id\";filename=\"my-file\"",
+        "content-type:application/octet-stream",
+        "",
+        "abc",
+        "--$boundary--",
+        "",
+    ]
+    assert body == std.text.join(lines, "\r\n")
+}
+
+/// The rest of the line after the first `start`.
+priv fn text_after(text: str, start: str) -> str fails { std.NotFound } {
+    let rest = text.split_once(start)?.after
+    rest.split("\r\n")[0].clone()
+}

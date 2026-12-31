@@ -1,0 +1,14 @@
+namespace plasmagram
+
+/// Whether a JSON object can be one variant of a union: its `tag` key holds `kind`, and it has
+/// every key in `keys`. An empty `tag` means the union has no kind key.
+priv fn looks_like(object: std.json.Value, tag: str, kind: str, keys: [str]) -> bool {
+    if tag != "" {
+        let .Some(found) = object.get_view(tag) else { return false }
+        if found != std.json.Value.Str(kind.clone()) { return false }
+    }
+    for i in 0..keys.len() {
+        if object.get_view(keys[i]).is_none() { return false }
+    }
+    true
+}

@@ -1,0 +1,67 @@
+namespace plasmagram
+
+/// Turns columns into rows. Rows may have different lengths.
+priv fn flip_grid<T: std.Clone>(grid: Vec<Vec<T>>) -> Vec<Vec<T>> {
+    let flipped: Vec<Vec<T>> = []
+    for row in grid {
+        let column = 0u64
+        for cell in row {
+            if column == flipped.len() {
+                flipped.push([])
+            }
+            flipped[column].push(cell.clone())
+            column = column + 1
+        }
+    }
+    flipped
+}
+
+/// Pours every cell, in order, into rows of `columns`. The last row takes what is left over.
+priv fn rewrap_grid<T: std.Clone>(grid: Vec<Vec<T>>, columns: u64) -> Vec<Vec<T>> {
+    pour_grid(grid, columns, columns)
+}
+
+/// Like `rewrap_grid`, but the first row takes what is left over, so the bottom rows are full.
+priv fn rewrap_grid_from_bottom<T: std.Clone>(grid: Vec<Vec<T>>, columns: u64) -> Vec<Vec<T>> {
+    let total = 0u64
+    for row in grid {
+        total = total + row.len()
+    }
+    let width = at_least_one(columns)
+    let left_over = total % width
+    pour_grid(grid, if left_over == 0 { width } else { left_over }, width)
+}
+
+priv fn pour_grid<T: std.Clone>(grid: Vec<Vec<T>>, first_width: u64, width: u64) -> Vec<Vec<T>> {
+    let poured: Vec<Vec<T>> = []
+    let current: Vec<T> = []
+    for row in grid {
+        for cell in row {
+            let limit = if poured.len() == 0 { at_least_one(first_width) } else { at_least_one(width) }
+            if current.len() == limit {
+                poured.push(move current)
+                current = []
+            }
+            current.push(cell.clone())
+        }
+    }
+    poured.push(move current)
+    poured
+}
+
+/// The row and column of the last button in the last row.
+priv fn newest_cell<T>(grid: Vec<Vec<T>>) -> (u64, u64) fails { NoButtonYet } {
+    if grid.len() == 0 {
+        fail NoButtonYet {}
+    }
+    let row = grid.len() - 1
+    if grid[row].len() == 0 {
+        fail NoButtonYet {}
+    }
+    (row, grid[row].len() - 1)
+}
+
+/// Keeps a width of zero from dividing by zero.
+priv fn at_least_one(width: u64) -> u64 {
+    if width == 0 { 1 } else { width }
+}

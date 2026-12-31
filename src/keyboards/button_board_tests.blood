@@ -1,0 +1,119 @@
+namespace plasmagram
+
+/// Callback boards whose data is the button's text.
+priv fn taps(rows: Vec<Vec<str>>) -> ButtonBoard {
+    let buttons: Vec<Vec<InlineKeyboardButton>> = []
+    for row in rows {
+        let line: Vec<InlineKeyboardButton> = []
+        for text in row {
+            line.push(InlineKeyboardButton { text: text.clone(), callback_data: .Some(text.clone()) })
+        }
+        buttons.push(move line)
+    }
+    ButtonBoard.from_buttons(move buttons)
+}
+
+priv fn data_button() -> InlineKeyboardButton {
+    InlineKeyboardButton { text: "text", callback_data: .Some("data") }
+}
+
+test "a button board takes its first buttons" {
+    let button = data_button()
+    let board = ButtonBoard.from_buttons([[button.clone()], [button.clone(), button.clone()]])
+    assert board.markup.inline_keyboard == [[button.clone()], [button.clone(), button.clone()]]
+}
+
+test "a button board grows in rows and columns" {
+    let button = data_button()
+    let board = ButtonBoard.from_buttons([[button.clone()]])
+        .push([button.clone(), button.clone()])
+        .next_row()
+        .push([button.clone(), button.clone()])
+        .push([button.clone()])
+    let row: Vec<InlineKeyboardButton> = [button.clone(), button.clone(), button.clone()]
+    assert board.markup.inline_keyboard == [row.clone(), row.clone()]
+}
+
+test "a button board holds every kind of button" {
+    let login = LoginUrl {
+        url: "https://example.com",
+        forward_text: .Some("forward"),
+        bot_username: .Some("bot"),
+        request_write_access: .Some(true),
+    }
+    let board = ButtonBoard.new()
+        .link("url", "https://example.com")
+        .tap("button")
+        .callback("button", "data")
+        .mini_app("web app", "https://example.com")
+        .sign_in("login", "https://example.com")
+        .sign_in_with("login", move login)
+        .share_query("inline", "")
+        .share_query("inline", "query")
+        .query_here("inline current", "")
+        .query_here("inline current", "query")
+        .query_in_chosen("inline chosen chat", SwitchInlineQueryChosenChat {})
+        .query_in_chosen("inline chosen chat", SwitchInlineQueryChosenChat { allow_bot_chats: .Some(true) })
+        .play("game")
+        .checkout("pay")
+    assert_json_equal(
+        std.json.encode(board.markup),
+        r#"{"inline_keyboard":[[
+            {"text":"url","url":"https://example.com"},
+            {"text":"button","callback_data":"button"},
+            {"text":"button","callback_data":"data"},
+            {"text":"web app","web_app":{"url":"https://example.com"}},
+            {"text":"login","login_url":{"url":"https://example.com"}},
+            {"text":"login","login_url":{
+                "url":"https://example.com",
+                "forward_text":"forward",
+                "bot_username":"bot",
+                "request_write_access":true
+            }},
+            {"text":"inline","switch_inline_query":""},
+            {"text":"inline","switch_inline_query":"query"},
+            {"text":"inline current","switch_inline_query_current_chat":""},
+            {"text":"inline current","switch_inline_query_current_chat":"query"},
+            {"text":"inline chosen chat","switch_inline_query_chosen_chat":{}},
+            {"text":"inline chosen chat","switch_inline_query_chosen_chat":{"allow_bot_chats":true}},
+            {"text":"game","callback_game":{}},
+            {"text":"pay","pay":true}
+        ]]}"#,
+    )?
+}
+
+test "a button board can be flipped" {
+    assert taps([["a"]]).flipped() == taps([["a"]])
+    assert taps([["a", "b", "c"]]).flipped() == taps([["a"], ["b"], ["c"]])
+    assert taps([["a", "b"], ["c", "d"], ["e"]]).flipped() == taps([["a", "c", "e"], ["b", "d"]])
+    assert taps([["a", "b"], ["c"], ["d", "e", "f"]]).flipped() == taps([["a", "c", "d"], ["b", "e"], ["f"]])
+    let board = taps([["a", "b", "c"], ["d", "e"], ["f"]])
+    assert board.flipped().flipped() == board
+}
+
+test "a button board can be rewrapped" {
+    assert taps([["a"]]).rewrapped(4) == taps([["a"]])
+    assert taps([["a", "b", "c"]]).rewrapped(1) == taps([["a"], ["b"], ["c"]])
+    assert taps([["a", "b"], ["c", "d"], ["e"]]).rewrapped(3) == taps([["a", "b", "c"], ["d", "e"]])
+    assert taps([["a", "b"], ["c"], ["d", "e", "f"]]).rewrapped(5) == taps([["a", "b", "c", "d", "e"], ["f"]])
+    let letters = taps([["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]])
+    let bottom_full = taps([["a"], ["b", "c", "d"], ["e", "f", "g"], ["h", "i", "j"]])
+    assert letters.rewrapped_from_bottom(3) == bottom_full
+    let board = taps([["a", "b", "c"], ["d", "e"], ["f"]])
+    assert board.rewrapped(3).rewrapped(3) == board.rewrapped(3)
+}
+
+test "a button board can be made from plain data" {
+    let raw = taps([["a", "b"], ["c", "d"]]).markup.inline_keyboard.clone()
+    assert ButtonBoard.from_buttons(raw.clone()).markup.inline_keyboard == raw
+    let board = ButtonBoard.new().tap("button")
+    let copy = board.clone().next_row()
+    assert copy != board
+    assert board == taps([["button"]])
+}
+
+test "a button board can be stacked on another" {
+    let first = taps([["a", "b", "c"]])
+    let tall = first.clone().stack(first).stack(first)
+    assert tall == taps([["a", "b", "c"], ["a", "b", "c"], ["a", "b", "c"]])
+}

@@ -1,0 +1,64 @@
+namespace plasmagram
+
+/// Update kinds Telegram delivers when you do not ask for specific ones.
+pub fn standard_update_kinds() -> Vec<str> {
+    [
+        "message",
+        "edited_message",
+        "channel_post",
+        "edited_channel_post",
+        "business_connection",
+        "business_message",
+        "edited_business_message",
+        "deleted_business_messages",
+        "guest_message",
+        "stopped_message_generation",
+        "inline_query",
+        "chosen_inline_result",
+        "callback_query",
+        "widget_query",
+        "shared_widget_query",
+        "shipping_query",
+        "pre_checkout_query",
+        "purchased_paid_media",
+        "poll",
+        "poll_answer",
+        "my_chat_member",
+        "managed_bot",
+        "chat_join_request",
+        "chat_boost",
+        "removed_chat_boost",
+        "subscription",
+    ]
+}
+
+/// Every update kind, including the ones you have to ask for.
+pub fn every_update_kind() -> Vec<str> {
+    let kinds = standard_update_kinds()
+    kinds.push("chat_member")
+    kinds.push("message_reaction")
+    kinds.push("message_reaction_count")
+    kinds
+}
+
+/// Permissions that lift every restriction from a chat member.
+pub fn unrestricted_permissions() -> ChatPermissions {
+    ChatPermissions {
+        can_send_messages: .Some(true),
+        can_send_audios: .Some(true),
+        can_send_documents: .Some(true),
+        can_send_photos: .Some(true),
+        can_send_videos: .Some(true),
+        can_send_video_notes: .Some(true),
+        can_send_voice_notes: .Some(true),
+        can_send_polls: .Some(true),
+        can_send_other_messages: .Some(true),
+        can_add_web_page_previews: .Some(true),
+        can_react_to_messages: .Some(true),
+        can_change_info: .Some(true),
+        can_invite_users: .Some(true),
+        can_edit_tag: .Some(true),
+        can_pin_messages: .Some(true),
+        can_manage_topics: .Some(true),
+    }
+}

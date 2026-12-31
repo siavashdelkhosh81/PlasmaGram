@@ -1,0 +1,187 @@
+namespace plasmagram
+
+/// Takes updates that Telegram sends to your web server.
+pub struct HookOptions {
+    /// The secret you gave Telegram with `setWebhook`. Requests without it are turned away. With an
+    /// empty secret, all are. With `.None`, anyone who knows the address can send updates.
+    pub secret: Option<str> = .None
+    /// How long a handler may take before Telegram gets an answer anyway. Telegram sends the update
+    /// again when it waits too long.
+    pub patience: std.time.Duration = std.time.seconds(10)
+    pub on_timeout: HookTimeout = .Fail
+}
+
+@derive(Copy)
+pub enum HookTimeout {
+    /// Stops the handler and answers with an error, so that Telegram tries again.
+    Fail
+    /// Answers that all is well, and lets the handler finish.
+    Return
+}
+
+/// A request from Telegram, from any web server.
+@derive(Eq, Show)
+pub struct HookRequest {
+    pub body: str
+    /// The header `X-Telegram-Bot-Api-Secret-Token`.
+    pub secret: Option<str> = .None
+}
+
+/// What to answer Telegram.
+@derive(Eq, Show)
+pub struct HookAnswer {
+    pub status: u16 = 200
+    /// Empty, or a call for Telegram to run, as JSON.
+    pub body: str = ""
+}
+
+pub enum HookFailed<X> {
+    WrongSecret
+    /// The body is not JSON.
+    BadBody { reason: str }
+    /// The update is not what this version of the library expects. Telegram is told that all is
+    /// well, because it would send the same update again.
+    Skipped { reason: str }
+    TimedOut { patience: std.time.Duration }
+    /// The bot is listening, so Telegram sends nothing to a hook.
+    Listening
+    /// The bot could not find out its own account.
+    Call(CallFailed)
+    Handler(HandlerFailure<X>)
+}
+
+impl<X: std.Show> std.Show for HookFailed<X> {
+    fn show(x: Self, mut s: str) {
+        match x {
+            .WrongSecret => s.push("Request has the wrong secret"),
+            .BadBody { reason } => s.push("Request body is not JSON: $reason"),
+            .Skipped { reason } => s.push("Skipped an update that could not be read: $reason"),
+            .TimedOut { patience } => s.push("Request timed out after ${patience.ns / 1_000_000} ms"),
+            .Listening => s.push("The bot is listening, so it takes no updates from a hook"),
+            .Call(failure) => s.push("$failure"),
+            .Handler(failure) => s.push("$failure"),
+        }
+    }
+}
+
+/// Handles one request. Calls `answer` once, as soon as the answer is known, and returns when all
+/// work for the update is done.
+pub fn Hook.receive<X: std.Show + std.Portable>(
+    options: HookOptions,
+    request: HookRequest,
+    answer: (HookAnswer) -> (),
+    routes: (mut Flow) -> Result<(), X>,
+) -> Result<(), HookFailed<X>> needs { Robot, std.tasks.Tasks } {
+    Hook.process<X>(options, options.on_timeout, request, answer, { => () }, routes)
+}
+
+/// Like `Hook.receive`, but when a handler takes too long, calls `on_timeout`, answers that all is
+/// well and lets the handler finish. `HookOptions.on_timeout` is not used.
+pub fn Hook.receive_with<X: std.Show + std.Portable>(
+    options: HookOptions,
+    request: HookRequest,
+    answer: (HookAnswer) -> (),
+    on_timeout: () -> (),
+    routes: (mut Flow) -> Result<(), X>,
+) -> Result<(), HookFailed<X>> needs { Robot, std.tasks.Tasks } {
+    Hook.process<X>(options, .Return, request, answer, on_timeout, routes)
+}
+
+priv fn Hook.process<X: std.Show + std.Portable>(
+    options: HookOptions,
+    when_late: HookTimeout,
+    request: HookRequest,
+    answer: (HookAnswer) -> (),
+    on_timeout: () -> (),
+    routes: (mut Flow) -> Result<(), X>,
+) -> Result<(), HookFailed<X>> needs { Robot, std.tasks.Tasks } {
+    let event = match move admit<X>(options, request) {
+        .Ok(event) => event,
+        .Err(refusal) => {
+            answer(HookAnswer { status: status_of(refusal) })
+            return .Err(refusal)
+        }
+    }
+
+    let signals = std.sync.Channel<HookSignal>.new(0)
+    let ticket = Robot.open_answer(signals.sink())
+    let result: Result<(), HookFailed<X>> = .Ok(())
+    scope {
+        let handler = fork {
+            let outcome = run_routes(event.clone(), ticket, routes)
+            let _ = signals.try_send(.Done)
+            outcome
+        }
+        let signal = next_signal(signals, options.patience)
+        if signal is .TimedOut && when_late is .Fail && Robot.close_answer(ticket) {
+            std.tasks.Task.cancel(move handler)
+            answer(HookAnswer { status: 500 })
+            result = .Err(.TimedOut { patience: options.patience })
+        } else {
+            match signal {
+                .Reply(body) => answer(HookAnswer { body: body.clone() }),
+                .TimedOut => if Robot.close_answer(ticket) {
+                    on_timeout()
+                    answer(HookAnswer {})
+                } else if next_signal(signals, options.patience) is .Reply(body) {
+                    // The handler made its call just as the time ran out.
+                    answer(HookAnswer { body: body.clone() })
+                },
+                .Done => (),
+            }
+            let outcome = std.tasks.Task.join_ok(move handler)
+            let _ = Robot.close_answer(ticket)
+            if signal is .Done { answer(HookAnswer { status: if outcome.is_ok() { 200 } else { 500 } }) }
+            if move outcome is .Err(failure) { result = .Err(.Handler(failure)) }
+        }
+    }
+    let _ = Robot.close_answer(ticket)
+    std.sync.Channel.release(move signals)
+    result
+}
+
+/// Checks a request and turns it into an event for the routes.
+priv fn admit<X>(
+    options: HookOptions,
+    request: HookRequest,
+) -> Result<Event, HookFailed<X>> needs { Robot } {
+    if Robot.is_listening() { return .Err(.Listening) }
+    if options.secret is .Some(secret) {
+        let .Some(given) = request.secret else { return .Err(.WrongSecret) }
+        if secret == "" || !is_same_secret(secret, given) { return .Err(.WrongSecret) }
+    }
+    if (try std.json.decode<std.json.Value>(request.body)) is .Err(bad) {
+        return .Err(.BadBody { reason: "$bad" })
+    }
+    let update = match try std.json.decode<Update>(request.body) {
+        .Ok(update) => update,
+        .Err(bad) => return .Err(.Skipped { reason: "$bad" }),
+    }
+    if !Robot.use_hook() { return .Err(.Listening) }
+    match try prepared_account() {
+        .Ok(account) => .Ok(Event { update, account }),
+        .Err(failure) => .Err(.Call(failure)),
+    }
+}
+
+priv fn prepared_account() -> BotFullInfo needs { Robot } fails { CallFailed } {
+    Robot.prepare()?
+    known_account()?
+}
+
+/// Takes the same time wherever the two differ, so that the time tells nothing about the secret.
+priv fn is_same_secret(secret: str, given: str) -> bool {
+    if secret.len() != given.len() { return false }
+    let differences: u8 = 0
+    for i in 0..secret.len() { differences = differences | (secret.byte(i) ^ given.byte(i)) }
+    differences == 0
+}
+
+priv fn status_of<X>(refusal: HookFailed<X>) -> u16 {
+    match refusal {
+        .WrongSecret => 401,
+        .BadBody { .. } => 400,
+        .Skipped { .. } => 200,
+        _ => 500,
+    }
+}

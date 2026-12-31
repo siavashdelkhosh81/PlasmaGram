@@ -1,0 +1,97 @@
+namespace plasmagram
+
+/// Carries one event through your routes, from top to bottom.
+///
+/// The first route that fits takes the event, and the routes after it are skipped. A route lets the
+/// event go on when it calls `pass`, or when it only holds other routes and none of them fits.
+pub struct Flow {
+    pub event: Event
+    /// Some route took the event, so the rest are skipped.
+    priv taken: bool = false
+    /// Routes were tried inside the handler that runs now.
+    priv tried: bool = false
+    /// The handler that runs now called `pass`.
+    priv passed: bool = false
+    /// Set by a hook, for `Flow.call_in_answer`. Zero means that there is no answer to use.
+    answer_ticket: u64 = 0
+}
+
+/// Runs the routes for one event. Returns whether some route took it.
+pub fn Flow.run(move event: Event, routes: (mut Flow) -> () fails E) -> bool fails E {
+    let flow = Flow { event }
+    routes(mut flow)?
+    flow.taken
+}
+
+/// Takes every event that gets here.
+pub fn Flow.handle(mut flow: Flow, run: (mut Flow) -> () fails E) fails E {
+    if flow.taken {
+        flow.tried = true
+        return
+    }
+    let outer_passed = flow.open()
+    run(mut flow)?
+    flow.close(outer_passed)
+}
+
+/// Lets the event go on to the routes after this one. Calling it twice changes nothing.
+pub fn Flow.pass(mut flow: Flow) {
+    flow.passed = true
+}
+
+/// Takes events that fit one of the filters, such as "message:text" or "::url".
+pub fn Flow.on(mut flow: Flow, filters: [str], run: (mut Flow) -> () fails E) fails { BadFilter, E } {
+    let fits = false
+    // Every filter is checked, so that a broken one is reported even after one that fits.
+    for i in 0..filters.len() {
+        if flow.event.fits(filters[i])? { fits = true }
+    }
+    flow.only_if(fits, run)?
+}
+
+/// Takes the event only when `condition` is true.
+pub fn Flow.only_if(mut flow: Flow, condition: bool, run: (mut Flow) -> () fails E) fails E {
+    if condition { flow.handle(run)? } else { flow.tried = true }
+}
+
+/// Takes the event only when `condition` is false.
+pub fn Flow.unless(mut flow: Flow, condition: bool, run: (mut Flow) -> () fails E) fails E {
+    flow.only_if(!condition, run)?
+}
+
+/// Takes the event when there is a value, and hands the value over.
+pub fn Flow.on_value<T>(mut flow: Flow, move value: Option<T>, run: (mut Flow, T) -> () fails E) fails E {
+    match move value {
+        .Some(found) if !flow.taken => {
+            let outer_passed = flow.open()
+            run(mut flow, found)?
+            flow.close(outer_passed)
+        }
+        _ => flow.tried = true,
+    }
+}
+
+/// Takes every event, with one of two handlers.
+pub fn Flow.either(
+    mut flow: Flow,
+    condition: bool,
+    yes: (mut Flow) -> () fails E,
+    no: (mut Flow) -> () fails E,
+) fails E {
+    if condition { flow.handle(yes)? } else { flow.handle(no)? }
+}
+
+/// Starts a handler. Returns what `close` needs to give the handler around it its state back.
+priv fn Flow.open(mut flow: Flow) -> bool {
+    let outer_passed = flow.passed
+    flow.tried = false
+    flow.passed = false
+    outer_passed
+}
+
+/// Ends a handler. It took the event unless it passed, or only held routes that did not fit.
+priv fn Flow.close(mut flow: Flow, outer_passed: bool) {
+    flow.taken = !flow.passed && (flow.taken || !flow.tried)
+    flow.tried = true
+    flow.passed = outer_passed
+}

@@ -1,0 +1,122 @@
+namespace plasmagram
+
+/// Takes messages and channel posts whose text or caption fits.
+pub fn Flow.on_text(mut flow: Flow, pattern: Pattern, run: (mut Flow, TextHit) -> () fails E) fails E {
+    let hit = flow.event.text_hit(pattern)
+    flow.on_value(move hit, run)?
+}
+
+/// Takes these commands. The names work with and without the slash.
+pub fn Flow.on_command(
+    mut flow: Flow,
+    names: [str],
+    run: (mut Flow, CommandHit) -> () fails E,
+) fails E {
+    let hit = flow.event.command_hit(names)
+    flow.on_value(move hit, run)?
+}
+
+/// Takes events from chats of these types, such as "private" or "group".
+pub fn Flow.on_chat(mut flow: Flow, types: [str], run: (mut Flow, Chat) -> () fails E) fails E {
+    let hit = flow.event.chat_of_type(types)
+    flow.on_value(move hit, run)?
+}
+
+/// Takes messages that just got one of these reactions.
+pub fn Flow.on_reaction(
+    mut flow: Flow,
+    reactions: [ReactionType],
+    run: (mut Flow, MessageReactionUpdated) -> () fails E,
+) fails E {
+    let hit = flow.event.new_reaction(reactions)
+    flow.on_value(move hit, run)?
+}
+
+/// Takes presses of buttons whose data fits.
+pub fn Flow.on_button(mut flow: Flow, pattern: Pattern, run: (mut Flow, ButtonHit) -> () fails E) fails E {
+    let hit = flow.event.button_hit(pattern)
+    flow.on_value(move hit, run)?
+}
+
+/// Takes presses that ask to play a game whose short name fits.
+pub fn Flow.on_game(mut flow: Flow, pattern: Pattern, run: (mut Flow, GameHit) -> () fails E) fails E {
+    let hit = flow.event.game_hit(pattern)
+    flow.on_value(move hit, run)?
+}
+
+/// Takes inline queries whose text fits.
+pub fn Flow.on_inline_query(mut flow: Flow, pattern: Pattern, run: (mut Flow, InlineQueryHit) -> () fails E) fails E {
+    let hit = flow.event.inline_query_hit(pattern)
+    flow.on_value(move hit, run)?
+}
+
+/// Takes choices of an inline result whose id fits.
+pub fn Flow.on_chosen_result(mut flow: Flow, pattern: Pattern, run: (mut Flow, ChosenResultHit) -> () fails E) fails E {
+    let hit = flow.event.chosen_result_hit(pattern)
+    flow.on_value(move hit, run)?
+}
+
+/// Takes pre-checkout queries whose payload fits.
+pub fn Flow.on_checkout(mut flow: Flow, pattern: Pattern, run: (mut Flow, CheckoutHit) -> () fails E) fails E {
+    let hit = flow.event.checkout_hit(pattern)
+    flow.on_value(move hit, run)?
+}
+
+/// Takes shipping queries whose payload fits.
+pub fn Flow.on_shipping(mut flow: Flow, pattern: Pattern, run: (mut Flow, ShippingHit) -> () fails E) fails E {
+    let hit = flow.event.shipping_hit(pattern)
+    flow.on_value(move hit, run)?
+}
+
+// What each route looks for in an event.
+
+priv fn Event.text_hit(event: Event, pattern: Pattern) -> Option<TextHit> {
+    let found = event.match_text(pattern)?
+    .Some(TextHit { message: posted_message(event)?, found })
+}
+
+priv fn Event.command_hit(event: Event, names: [str]) -> Option<CommandHit> {
+    let command = event.match_command(names)?
+    let message = posted_message(event)?
+    .Some(CommandHit { text: message.text.clone() ?? "", message, command })
+}
+
+priv fn Event.chat_of_type(event: Event, types: [str]) -> Option<Chat> {
+    if event.is_in_chat(types) { event.any_chat() } else { .None }
+}
+
+priv fn Event.new_reaction(event: Event, reactions: [ReactionType]) -> Option<MessageReactionUpdated> {
+    if event.has_new_reaction(reactions) { event.message_reaction() } else { .None }
+}
+
+priv fn Event.button_hit(event: Event, pattern: Pattern) -> Option<ButtonHit> {
+    let found = event.match_button(pattern)?
+    let query = event.callback_query()?
+    .Some(ButtonHit { data: query.data.clone() ?? "", query, found })
+}
+
+priv fn Event.game_hit(event: Event, pattern: Pattern) -> Option<GameHit> {
+    let found = event.match_game(pattern)?
+    let query = event.callback_query()?
+    .Some(GameHit { short_name: query.game_short_name.clone() ?? "", query, found })
+}
+
+priv fn Event.inline_query_hit(event: Event, pattern: Pattern) -> Option<InlineQueryHit> {
+    let found = event.match_inline_query(pattern)?
+    .Some(InlineQueryHit { query: event.inline_query()?, found })
+}
+
+priv fn Event.chosen_result_hit(event: Event, pattern: Pattern) -> Option<ChosenResultHit> {
+    let found = event.match_chosen_result(pattern)?
+    .Some(ChosenResultHit { result: event.chosen_inline_result()?, found })
+}
+
+priv fn Event.checkout_hit(event: Event, pattern: Pattern) -> Option<CheckoutHit> {
+    let found = event.match_checkout(pattern)?
+    .Some(CheckoutHit { query: event.pre_checkout_query()?, found })
+}
+
+priv fn Event.shipping_hit(event: Event, pattern: Pattern) -> Option<ShippingHit> {
+    let found = event.match_shipping(pattern)?
+    .Some(ShippingHit { query: event.shipping_query()?, found })
+}

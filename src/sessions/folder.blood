@@ -1,0 +1,67 @@
+namespace plasmagram
+
+/// Keeps values in a folder, one file for each, so that they are still there after a restart. The
+/// folder is made if it is missing, open to nobody but the user who runs the bot.
+///
+/// A value is written in full or not at all, even if the computer stops halfway. Good for one bot on
+/// one computer. For several, write a layer for a database.
+pub layer Shelf.InFolder(move path: str): Shelf needs { std.sys.Fs } fails { ShelfFailed } {
+    let folder: str = private_folder(path)?
+
+    fn read(key: str) -> Option<str> fails { ShelfFailed } { read_value(value_path(folder, key))? }
+    fn write(key: str, value: str) -> () fails { ShelfFailed } {
+        try { std.sys.Fs.write_durable(value_path(folder, key), std.bytes.of_str(value), .Ordered)? } catch {
+            std.sys.IoError { kind, .. } => fail shelf_failed("write a value", kind)
+        }
+    }
+    fn erase(key: str) -> () fails { ShelfFailed } {
+        match try std.sys.Fs.remove(value_path(folder, key)) {
+            .Ok(_) => (),
+            // Nothing there to erase is fine.
+            .Err(std.sys.IoError { kind: .NotFound, .. }) => (),
+            .Err(std.sys.IoError { kind, .. }) => fail shelf_failed("erase a value", kind),
+        }
+    }
+}
+
+/// Makes the folder unless it is there. Fails early, so that a wrong path shows when the bot starts.
+priv fn private_folder(path: str) -> str needs { std.sys.Fs } fails { ShelfFailed } {
+    try {
+        if !std.sys.Fs.exists(path)? {
+            let above = std.path.parent(path) ?? ""
+            if above != "" { std.sys.Fs.make_dir_all(above)? }
+            std.sys.Fs.create_dir_mode(path, 0o700)?
+        }
+    } catch { std.sys.IoError { kind, .. } => fail shelf_failed("open the folder '$path'", kind) }
+    path.clone()
+}
+
+/// Names no key, because it can say who a value is about.
+priv fn shelf_failed(work: str, kind: std.sys.IoKind) -> ShelfFailed {
+    ShelfFailed { reason: "could not $work: $kind" }
+}
+
+priv fn read_value(path: str) -> Option<str> needs { std.sys.Fs } fails { ShelfFailed } {
+    try { .Some(std.sys.Fs.read_text(path)?) } catch {
+        std.sys.IoError { kind: .NotFound, .. } => .None,
+        std.sys.IoError { kind, .. } => fail shelf_failed("read a value", kind),
+        std.Malformed { .. } => fail ShelfFailed { reason: "a value on the shelf is not text" },
+    }
+}
+
+/// The longest key, after encoding, that goes into a file name as it is. Most systems allow names of
+/// 255 bytes, and a file that is being written has a longer name for a moment.
+priv const LONGEST_NAME: u64 = 150
+
+/// The file for a key. Different keys never share one, and no key leads out of the folder.
+priv fn value_path(folder: str, key: str) -> str {
+    let name = ""
+    for i in 0..key.len() {
+        let byte = key.byte(i)
+        // Capital letters are encoded too, because some disks do not tell them from small ones.
+        let is_plain = (byte >= 'a' && byte <= 'z') || (byte >= '0' && byte <= '9') || byte == '-' || byte == '_'
+        if is_plain { name.push(key[i..i + 1]) } else { name.push("%${std.enc.hex_str([byte])}") }
+    }
+    if name.len() > LONGEST_NAME { name = "long.${std.enc.hex_32(std.crypto.sha256(std.bytes.of_str(key)))}" }
+    "$folder/$name.txt"
+}

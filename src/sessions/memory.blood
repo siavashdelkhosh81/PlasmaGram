@@ -1,0 +1,122 @@
+namespace plasmagram
+
+/// What a bot remembers about a chat, or about whatever you choose, from one event to the next.
+pub struct Memory<S> {
+    /// Where the value is on the shelf, if the event has a key.
+    priv key: Option<str>
+    /// The value as JSON, or none. Blood lets no generic code change a value it has decoded, so the
+    /// text is kept, and each read decodes it.
+    priv text: Option<str>
+}
+
+@derive(Eq)
+pub enum MemoryFailed {
+    /// The event has no key, such as a poll, which is in no chat.
+    NoKey
+    /// The shelf failed, or holds something that is not a value of this kind.
+    Shelf(ShelfFailed)
+}
+
+impl std.Show for MemoryFailed {
+    fn show(x: Self, mut s: str) {
+        match x {
+            .NoKey => s.push("this event has no key to remember a value under")
+            .Shelf(failed) => s.push("the shelf failed: ${failed.reason}")
+        }
+    }
+}
+
+/// Tells which events share a value.
+pub enum MemoryKey {
+    /// Those in the same chat.
+    Chat
+    /// Those with the same text. With `.None`, the event has no value.
+    Custom(Option<str>)
+}
+
+pub struct MemoryOptions<S> {
+    pub key: MemoryKey = .Chat
+    /// Goes in front of the key. Use one for each `remember` when there are several.
+    pub prefix: str = ""
+    /// The value when there is none on the shelf.
+    pub initial: Option<S> = .None
+}
+
+/// Reads the value for this event from the shelf, runs `body`, and writes the value back. When
+/// `body` fails, the shelf stays as it was.
+pub fn Flow.remember<S: std.Json>(
+    mut flow: Flow,
+    move options: MemoryOptions<S>,
+    body: (mut Flow, mut Memory<S>) -> () fails E,
+) needs { Shelf } fails { MemoryFailed, E } {
+    let key: Option<str> = memory_key(flow.event, options.key, options.prefix)
+    let text: Option<str> = if key is .Some(k) { load(k, options.initial)? } else { .None }
+    let memory: Memory<S> = Memory { key: key.clone(), text }
+    body(mut flow, mut memory)?
+    if key is .Some(k) { save(k, memory.text)? }
+}
+
+pub fn Memory.get<S: std.Json>(memory: Memory<S>) -> Option<S> fails { MemoryFailed } {
+    require_key(memory.key)?
+    decoded<S>(memory.text)?
+}
+
+pub fn Memory.set<S: std.Json>(mut memory: Memory<S>, move value: S) fails { MemoryFailed } {
+    require_key(memory.key)?
+    memory.text = .Some(std.json.encode(value))
+}
+
+/// Replaces the value with what `change` makes of it. Does nothing when there is none.
+pub fn Memory.edit<S: std.Json>(mut memory: Memory<S>, change: (S) -> S) fails { MemoryFailed } {
+    let .Some(value) = memory.get()? else { return }
+    memory.set(change(value))?
+}
+
+/// Erases the value from the shelf.
+pub fn Memory.clear<S>(mut memory: Memory<S>) fails { MemoryFailed } {
+    require_key(memory.key)?
+    memory.text = .None
+}
+
+priv fn memory_key(event: Event, key: MemoryKey, prefix: str) -> Option<str> {
+    match key {
+        .Chat => {
+            let .Some(id) = event.any_chat_id() else { return .None }
+            .Some("$prefix$id")
+        }
+        .Custom(own) => {
+            let .Some(own) = own else { return .None }
+            .Some("$prefix$own")
+        }
+    }
+}
+
+priv fn require_key(key: Option<str>) fails { MemoryFailed } {
+    if key.is_none() { fail MemoryFailed.NoKey }
+}
+
+/// The text on the shelf under `key`, or else that of the initial value.
+priv fn load<S: std.Json>(key: str, initial: Option<S>) -> Option<str> needs { Shelf } fails { MemoryFailed } {
+    let found: Option<str> = try { Shelf.read(key)? } catch { failed => fail MemoryFailed.Shelf(failed) }
+    if found.is_some() { return found }
+    let .Some(value) = initial else { return .None }
+    .Some(std.json.encode(value))
+}
+
+/// Writes the text to the shelf, or erases the key when there is none.
+priv fn save(key: str, text: Option<str>) needs { Shelf } fails { MemoryFailed } {
+    try {
+        match text {
+            .Some(value) => Shelf.write(key, value)?
+            .None => Shelf.erase(key)?
+        }
+    } catch { failed => fail MemoryFailed.Shelf(failed) }
+}
+
+priv fn decoded<S: std.Json>(text: Option<str>) -> Option<S> fails { MemoryFailed } {
+    let .Some(json) = text else { return .None }
+    try { .Some(std.json.decode<S>(json)?) } catch {
+        // The text is left out of the reason, because it may hold what users wrote.
+        _ => fail MemoryFailed.Shelf(ShelfFailed { reason: "a value on the shelf is of another kind" })
+    }
+}

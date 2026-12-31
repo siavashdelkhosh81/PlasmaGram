@@ -1,0 +1,25 @@
+namespace mybot
+
+/// Starts the bot. Needs TELEGRAM_BOT_TOKEN. PLASMAGRAM_API_ROOT replaces https://api.telegram.org,
+/// for a local test server or a relay.
+pub fn main() -> u8 fails { plasmagram.EmptyToken, plasmagram.ShelfFailed } {
+    provide { std.sys.Host, std.tasks.PoolTasks, http.DnsLookup } {
+        let .Some(token) = std.sys.Env.var("TELEGRAM_BOT_TOKEN") else {
+            std.sys.Stdio.eprintln("Set TELEGRAM_BOT_TOKEN first.")
+            return 2
+        }
+        let root = std.sys.Env.var("PLASMAGRAM_API_ROOT") ?? "https://api.telegram.org"
+        // Only a local server may be reached without HTTPS.
+        let is_local = root.starts_with("http://")
+        provide {
+            tls.Unaudited,
+            http.ClientFetch(http.ClientFetchConfig { allow_http: is_local, allow_private_ips: is_local }),
+            plasmagram.Telegram.Live(plasmagram.TelegramOptions { token, root }),
+            plasmagram.Telegram.Patient(plasmagram.PatientOptions {}),
+            plasmagram.Shelf.InFolder("data"),
+            plasmagram.Robot.Live(plasmagram.RobotOptions {}),
+        } {
+            plasmagram.Robot.run(routes)
+        }
+    }
+}

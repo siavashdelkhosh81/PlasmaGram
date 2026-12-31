@@ -1,0 +1,36 @@
+namespace plasmagram
+
+/// A web server with one address, for the hook of the robot.
+priv layer HookApp: http.App needs { Robot, Telegram, std.tasks.Tasks } {
+    fn routes(mut b: http.RouterBuilder) -> () fails { http.RouteConflict } { b.add(.Post, "/hook", 1)? }
+    fn handle(mut req: http.Request) -> http.Response {
+        let answers: Shared<std.sync.Mutex<Vec<HookAnswer>>> = Shared.new_mutex([])
+        let _ = Hook.receive<Broken>(
+            HookOptions { secret: .Some("correct-token") },
+            HookRequest.from_http(req),
+            { answer => answers.with_mutex { mut answers => answers.push(answer.clone()) } },
+            { _ => .Ok(()) },
+        )
+        let answer = answers.with_mutex { answers => answers[0].clone() }
+        Shared.release_mutex(move answers)
+        answer.into_http()
+    }
+}
+
+test "a hook works in a server made with Blood's http package" {
+    provide { Lab, Robot.Live(ready()), HookApp } {
+        let secret = "X-Telegram-Bot-Api-Secret-Token: correct-token\r\n"
+        let body = hook_request(1).body
+        assert http.call(.Post, "/hook", secret, body).status == 200
+        assert http.call(.Post, "/hook", "", body).status == 401
+    }
+}
+
+test "a hook works in any other server through plain values" {
+    let answers: Shared<std.sync.Mutex<Vec<str>>> = Shared.new_mutex([])
+    provide { Lab, Robot.Live(ready()) } {
+        let request = HookRequest { body: r#"{"update_id":0}"# }
+        assert receive(HookOptions {}, request, answers) { _ => .Ok(()) }.is_ok()
+    }
+    assert drain(move answers) == ["200 "]
+}

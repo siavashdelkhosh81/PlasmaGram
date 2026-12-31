@@ -1,0 +1,60 @@
+namespace mybot
+
+// `Telegram.Fake` stands in for Telegram: no token and no network.
+
+test "a note is kept, listed and deleted" {
+    provide { std.sys.MemFs, std.tasks.Tasks.Deterministic, plasmagram.Telegram.Fake, plasmagram.Shelf.InFolder("data") } {
+        // The fake refuses each call that has no step waiting, so give one for every call.
+        for _ in 0..3 { plasmagram.Script.add("sendMessage", .Answer(std.json.encode(plasmagram.Message {}))) }
+        plasmagram.Script.add("answerCallbackQuery", .Answer("true"))
+        // Make each event where it is used. A list of many events is too big for the stack.
+        for text in ["milk", "/list"] {
+            let _ = plasmagram.Flow.run(text_from(7, text)) { mut flow => assert routes(mut flow).is_ok() }
+        }
+        let _ = plasmagram.Flow.run(press_from(7, "delete:0")) { mut flow => assert routes(mut flow).is_ok() }
+        let calls = plasmagram.Script.calls()
+        // Count the calls, to notice an answer that is sent twice.
+        assert calls.len() == 4
+        assert calls[1].payload.to_json_text().contains("1. milk")
+        assert calls[2].method == "answerCallbackQuery"
+        assert calls[3].payload.to_json_text().contains("nothing yet")
+    }
+}
+
+test "a button for a note that is gone changes nothing" {
+    let notes = Notes { items: ["a", "b"] }
+    assert without(notes, "7") == notes
+    assert without(notes, "x") == notes
+}
+
+/// A private message from this person.
+fn text_from(user: i64, text: str) -> plasmagram.Event {
+    let message = plasmagram.Message {
+        message_id: 1,
+        chat: plasmagram.Chat { id: user, type: "private" },
+        from: .Some(plasmagram.User { id: user, first_name: "Ann" }),
+        text: .Some(text.clone()),
+    }
+    // Telegram marks commands in the text. Routes for commands look at these marks.
+    if text.starts_with("/") {
+        let end = text.find(" ") ?? text.len()
+        message.entities = .Some([plasmagram.MessageEntity { type: "bot_command", length: end.to_i64() }])
+    }
+    event_of(plasmagram.Update { message: .Some(message) })
+}
+
+/// A press on an inline button.
+fn press_from(user: i64, data: str) -> plasmagram.Event {
+    let message = plasmagram.Message { message_id: 1, chat: plasmagram.Chat { id: user, type: "private" } }
+    let query = plasmagram.CallbackQuery {
+        id: "q",
+        from: plasmagram.User { id: user, first_name: "Ann" },
+        message: .Some(message),
+        data: .Some(data.clone()),
+    }
+    event_of(plasmagram.Update { callback_query: .Some(query) })
+}
+
+fn event_of(update: plasmagram.Update) -> plasmagram.Event {
+    plasmagram.Event { update: update.clone(), account: plasmagram.BotFullInfo { id: 42, username: .Some("my_bot") } }
+}

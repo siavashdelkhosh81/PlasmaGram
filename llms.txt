@@ -1,0 +1,27 @@
+# PlasmaGram
+
+> A Telegram Bot API library for the Blood language. Blood and PlasmaGram are new, so do not guess syntax or names: start from the skill below, which has a working starter bot.
+
+## Start here
+
+- [Skill for coding agents](https://raw.githubusercontent.com/siavashdelkhosh81/plasmagram/main/skills/plasmagram/SKILL.md): how to build a bot step by step, and common mistakes in Blood
+- [Recipes](https://raw.githubusercontent.com/siavashdelkhosh81/plasmagram/main/skills/plasmagram/references/recipes.md): timers, slow work and AI calls, web APIs, group admins, files, money
+- [Starter bot](https://raw.githubusercontent.com/siavashdelkhosh81/plasmagram/main/skills/plasmagram/starter/bot.blood): commands, buttons and saved data
+- [Starter main](https://raw.githubusercontent.com/siavashdelkhosh81/plasmagram/main/skills/plasmagram/starter/main.blood)
+- [Starter manifest](https://raw.githubusercontent.com/siavashdelkhosh81/plasmagram/main/skills/plasmagram/starter/package.blood)
+- [Starter tests](https://raw.githubusercontent.com/siavashdelkhosh81/plasmagram/main/skills/plasmagram/starter/bot_tests.blood)
+
+## Guide
+
+- [Getting started](https://raw.githubusercontent.com/siavashdelkhosh81/plasmagram/main/docs/guide/getting-started.md): install Blood and run a first bot
+- [Routing](https://raw.githubusercontent.com/siavashdelkhosh81/plasmagram/main/docs/guide/routing.md): commands, texts, buttons, filters
+- [Messages, keyboards and files](https://raw.githubusercontent.com/siavashdelkhosh81/plasmagram/main/docs/guide/messages.md)
+- [Sessions and webhooks](https://raw.githubusercontent.com/siavashdelkhosh81/plasmagram/main/docs/guide/sessions-and-webhooks.md)
+- [Forms](https://raw.githubusercontent.com/siavashdelkhosh81/plasmagram/main/docs/guide/forms.md): several questions in a row
+- [Web Apps and logins](https://raw.githubusercontent.com/siavashdelkhosh81/plasmagram/main/docs/guide/logins.md)
+- [Testing](https://raw.githubusercontent.com/siavashdelkhosh81/plasmagram/main/docs/guide/testing.md)
+
+## Optional
+
+- [Example bot with games](https://raw.githubusercontent.com/siavashdelkhosh81/plasmagram/main/examples/arcade/bot.blood)
+- [Changes](https://raw.githubusercontent.com/siavashdelkhosh81/plasmagram/main/CHANGELOG.md)

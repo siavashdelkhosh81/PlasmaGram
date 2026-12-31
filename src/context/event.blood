@@ -1,0 +1,134 @@
+namespace plasmagram
+
+/// One update from Telegram, together with the bot account that received it.
+@derive(Eq, Show)
+pub struct Event {
+    pub update: Update
+    pub account: BotFullInfo
+}
+
+// One shortcut per kind of update. Each is empty unless the update is of that kind.
+
+pub fn Event.message(event: Event) -> Option<Message> { event.update.message.clone() }
+pub fn Event.edited_message(event: Event) -> Option<Message> { unnest(event.update.edited_message) }
+pub fn Event.channel_post(event: Event) -> Option<Message> { unnest(event.update.channel_post) }
+pub fn Event.edited_channel_post(event: Event) -> Option<Message> { unnest(event.update.edited_channel_post) }
+pub fn Event.business_connection(event: Event) -> Option<BusinessConnection> { event.update.business_connection.clone() }
+pub fn Event.business_message(event: Event) -> Option<Message> { unnest(event.update.business_message) }
+pub fn Event.edited_business_message(event: Event) -> Option<Message> { unnest(event.update.edited_business_message) }
+pub fn Event.deleted_business_messages(event: Event) -> Option<BusinessMessagesDeleted> { event.update.deleted_business_messages.clone() }
+pub fn Event.guest_message(event: Event) -> Option<Message> { unnest(event.update.guest_message) }
+pub fn Event.message_reaction(event: Event) -> Option<MessageReactionUpdated> { event.update.message_reaction.clone() }
+pub fn Event.message_reaction_count(event: Event) -> Option<MessageReactionCountUpdated> { event.update.message_reaction_count.clone() }
+pub fn Event.inline_query(event: Event) -> Option<InlineQuery> { event.update.inline_query.clone() }
+pub fn Event.chosen_inline_result(event: Event) -> Option<ChosenInlineResult> { event.update.chosen_inline_result.clone() }
+pub fn Event.callback_query(event: Event) -> Option<CallbackQuery> { event.update.callback_query.clone() }
+pub fn Event.shipping_query(event: Event) -> Option<ShippingQuery> { event.update.shipping_query.clone() }
+pub fn Event.pre_checkout_query(event: Event) -> Option<PreCheckoutQuery> { event.update.pre_checkout_query.clone() }
+pub fn Event.purchased_paid_media(event: Event) -> Option<PaidMediaPurchased> { event.update.purchased_paid_media.clone() }
+pub fn Event.poll(event: Event) -> Option<Poll> { event.update.poll.clone() }
+pub fn Event.poll_answer(event: Event) -> Option<PollAnswer> { event.update.poll_answer.clone() }
+pub fn Event.my_chat_member(event: Event) -> Option<ChatMemberUpdated> { event.update.my_chat_member.clone() }
+pub fn Event.chat_member(event: Event) -> Option<ChatMemberUpdated> { event.update.chat_member.clone() }
+pub fn Event.chat_join_request(event: Event) -> Option<ChatJoinRequest> { event.update.chat_join_request.clone() }
+pub fn Event.chat_boost(event: Event) -> Option<ChatBoostUpdated> { event.update.chat_boost.clone() }
+pub fn Event.removed_chat_boost(event: Event) -> Option<ChatBoostRemoved> { event.update.removed_chat_boost.clone() }
+pub fn Event.managed_bot(event: Event) -> Option<ManagedBotUpdated> { event.update.managed_bot.clone() }
+pub fn Event.subscription(event: Event) -> Option<BotSubscriptionUpdated> { event.update.subscription.clone() }
+pub fn Event.widget_query(event: Event) -> Option<WidgetQuery> { event.update.widget_query.clone() }
+pub fn Event.shared_widget_query(event: Event) -> Option<SharedWidgetQuery> { event.update.shared_widget_query.clone() }
+pub fn Event.stopped_message_generation(event: Event) -> Option<MessageGenerationStopped> {
+    event.update.stopped_message_generation.clone()
+}
+
+// Shortcuts that look through every kind of update for the same thing.
+
+/// The message this event is about: new, edited, posted in a channel, or holding a pressed button.
+pub fn Event.any_message(event: Event) -> Option<Message> {
+    let update = event.update
+    if update.message.is_some() { return update.message.clone() }
+    if update.edited_message is .Some(nested) { return .Some(nested.get()) }
+    if update.channel_post is .Some(nested) { return .Some(nested.get()) }
+    if update.edited_channel_post is .Some(nested) { return .Some(nested.get()) }
+    if update.business_message is .Some(nested) { return .Some(nested.get()) }
+    if update.edited_business_message is .Some(nested) { return .Some(nested.get()) }
+    if update.guest_message is .Some(nested) { return .Some(nested.get()) }
+    if update.callback_query is .Some(query) { return query.message.clone() }
+    .None
+}
+
+/// The chat this event happened in.
+pub fn Event.any_chat(event: Event) -> Option<Chat> {
+    if event.any_message() is .Some(message) { return .Some(message.chat.clone()) }
+    let update = event.update
+    if update.widget_query is .Some(query) { return query.chat.clone() }
+    if update.deleted_business_messages is .Some(deleted) { return .Some(deleted.chat.clone()) }
+    if update.stopped_message_generation is .Some(stopped) { return .Some(stopped.chat.clone()) }
+    if update.message_reaction is .Some(reaction) { return .Some(reaction.chat.clone()) }
+    if update.message_reaction_count is .Some(count) { return .Some(count.chat.clone()) }
+    if update.my_chat_member is .Some(change) { return .Some(change.chat.clone()) }
+    if update.chat_member is .Some(change) { return .Some(change.chat.clone()) }
+    if update.chat_join_request is .Some(request) { return .Some(request.chat.clone()) }
+    if update.chat_boost is .Some(boost) { return .Some(boost.chat.clone()) }
+    if update.removed_chat_boost is .Some(removed) { return .Some(removed.chat.clone()) }
+    .None
+}
+
+/// The chat that sent the message, when a chat rather than a user did.
+pub fn Event.sender_chat(event: Event) -> Option<Chat> {
+    event.any_message()?.sender_chat.clone()
+}
+
+/// The user who caused this event.
+pub fn Event.sender(event: Event) -> Option<User> {
+    let update = event.update
+    if update.business_connection is .Some(connection) { return .Some(connection.user.clone()) }
+    if update.message_reaction is .Some(reaction) { return reaction.user.clone() }
+    if update.managed_bot is .Some(managed) { return .Some(managed.user.clone()) }
+    if update.chat_boost is .Some(boost) { return boost.boost.source.user.clone() }
+    if update.removed_chat_boost is .Some(removed) { return removed.source.user.clone() }
+    if update.subscription is .Some(subscription) { return .Some(subscription.user.clone()) }
+    if update.callback_query is .Some(query) { return .Some(query.from.clone()) }
+    if update.widget_query is .Some(query) { return .Some(query.from.clone()) }
+    if update.shared_widget_query is .Some(query) { return .Some(query.from.clone()) }
+    if event.any_message() is .Some(message) { return message.from.clone() }
+    if update.inline_query is .Some(query) { return .Some(query.from.clone()) }
+    if update.chosen_inline_result is .Some(chosen) { return .Some(chosen.from.clone()) }
+    if update.shipping_query is .Some(query) { return .Some(query.from.clone()) }
+    if update.pre_checkout_query is .Some(query) { return .Some(query.from.clone()) }
+    if update.poll_answer is .Some(answer) { return answer.user.clone() }
+    if update.my_chat_member is .Some(change) { return .Some(change.from.clone()) }
+    if update.chat_member is .Some(change) { return .Some(change.from.clone()) }
+    if update.chat_join_request is .Some(request) { return .Some(request.from.clone()) }
+    if update.purchased_paid_media is .Some(purchase) { return .Some(purchase.from.clone()) }
+    .None
+}
+
+pub fn Event.any_message_id(event: Event) -> Option<i64> {
+    if event.any_message() is .Some(message) { return .Some(message.message_id) }
+    let update = event.update
+    if update.widget_query is .Some(query) { return query.message_id }
+    if update.message_reaction is .Some(reaction) { return .Some(reaction.message_id) }
+    if update.message_reaction_count is .Some(count) { return .Some(count.message_id) }
+    .None
+}
+
+/// The id of the chat, or of the private chat with the owner of a business connection.
+pub fn Event.any_chat_id(event: Event) -> Option<i64> {
+    if event.any_chat() is .Some(chat) { return .Some(chat.id) }
+    .Some(event.update.business_connection.clone()?.user_chat_id)
+}
+
+pub fn Event.any_inline_message_id(event: Event) -> Option<str> {
+    let update = event.update
+    if update.callback_query is .Some(query) { return query.inline_message_id.clone() }
+    if update.widget_query is .Some(query) { return query.inline_message_id.clone() }
+    update.chosen_inline_result.clone()?.inline_message_id.clone()
+}
+
+pub fn Event.any_business_connection_id(event: Event) -> Option<str> {
+    if event.any_message() is .Some(message) { return message.business_connection_id.clone() }
+    let update = event.update
+    if update.business_connection is .Some(connection) { return .Some(connection.id.clone()) }
+    .Some(update.deleted_business_messages.clone()?.business_connection_id.clone())
+}

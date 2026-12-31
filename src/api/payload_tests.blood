@@ -1,0 +1,33 @@
+namespace plasmagram
+
+test "plain values hold no file" {
+    let values: Vec<Payload> = [.Int(0), .Text(""), .Bool(true), .Bool(false), .Text("asdfa"), .Int(324234), .Null]
+    for value in values { assert !value.has_upload() }
+}
+
+test "lists and objects of plain values hold no file" {
+    let numbers = Payload.List([.Int(3), .Int(3)])
+    let values: Vec<Payload> = [
+        .Object([]),
+        .Object([("key", .Int(0))]),
+        .Object([("a", .Int(1)), ("b", .Int(2))]),
+        .Object([("foo", .Text("asdf")), ("bar", .Object([("baz", .Int(3))]))]),
+        .Object([("foo", .Text("asdf")), ("bar", numbers)]),
+        .List([]),
+        .List([.Int(1), .Int(2), .Int(3), .Text("asdf"), .Object([("a", .Int(-4))])]),
+    ]
+    for value in values { assert !value.has_upload() }
+}
+
+test "a file is found however deep it is" {
+    let values: Vec<Payload> = [
+        a_file(),
+        .Object([("data", a_file())]),
+        .List([.Int(0), .Int(1), a_file()]),
+        .Object([("x", .List([.Int(0), .Int(1), a_file()]))]),
+        .Object([("x", .List([.Int(0), .Int(1), .Object([("y", a_file())])]))]),
+    ]
+    for value in values { assert value.has_upload() }
+}
+
+priv fn a_file() -> Payload { .File(Upload.from_bytes([])) }

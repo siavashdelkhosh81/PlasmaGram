@@ -1,0 +1,245 @@
+namespace plasmagram
+
+test "remember lets the event through" {
+    let seen: Vec<Event> = []
+    provide { Shelf.Recorder("", "") } {
+        let _ = Flow.run(chat_event("private")) { mut flow =>
+            flow.remember<i64>(MemoryOptions {}) { mut flow, _ =>
+                flow.handle { mut flow => seen.push(flow.event.clone()) }
+            }?
+        }?
+    }
+    assert seen == [chat_event("private")]
+}
+
+test "remember has no value to read without a key" {
+    provide { Shelf.Recorder("", "") } {
+        let result = try {
+            Flow.run(event_of(Update {})) { mut flow =>
+                flow.remember<i64>(MemoryOptions {}) { _, mut memory => let _ = memory.get()? }?
+            }?
+        }
+        assert result is .Err(MemoryFailed.NoKey)
+
+        let result = try {
+            Flow.run(chat_event("private")) { mut flow =>
+                let options = MemoryOptions<i64> { key: .Custom(.None) }
+                flow.remember<i64>(move options) { _, mut memory => let _ = memory.get()? }?
+            }?
+        }
+        assert result is .Err(MemoryFailed.NoKey)
+    }
+}
+
+test "remember has no value to set without a key" {
+    provide { Shelf.Recorder("", "") } {
+        let result = try {
+            Flow.run(event_of(Update {})) { mut flow =>
+                let options = MemoryOptions<i64> { key: .Custom(.None) }
+                flow.remember<i64>(move options) { _, mut memory => memory.set(0)? }?
+            }?
+        }
+        assert result is .Err(MemoryFailed.NoKey)
+    }
+}
+
+test "remember writes nothing after a failure" {
+    provide { Shelf.Recorder("7", "0") } {
+        let result = try {
+            let _ = Flow.run(chat_event("private")) { mut flow =>
+                flow.remember<i64>(MemoryOptions {}) { _, mut memory =>
+                    let old = memory.get()? ?? 0
+                    memory.set(old + 1)?
+                    fail MemoryFailed.Shelf(ShelfFailed { reason: "the handler failed" })
+                }?
+            }?
+        }
+        assert result.is_err()
+        assert ShelfLog.steps() == ["read 7"]
+    }
+}
+
+test "remember keeps a number" {
+    provide { Shelf.Recorder("7", "0") } {
+        for _ in 0..2 {
+            let _ = Flow.run(chat_event("private")) { mut flow =>
+                flow.remember<i64>(MemoryOptions {}) { _, mut memory =>
+                    if memory.get()? == .Some(0) { memory.set(1)? } else { memory.clear()? }
+                }?
+            }?
+        }
+        assert ShelfLog.steps() == ["read 7", "write 7 1", "read 7", "erase 7"]
+    }
+}
+
+test "remember keeps a number under a key of your choice" {
+    provide { Shelf.Recorder("xyz-49", "0") } {
+        for _ in 0..2 {
+            let _ = Flow.run(chat_event("private")) { mut flow =>
+                flow.remember<i64>(MemoryOptions { prefix: "xyz-", key: .Custom(.Some("49")) }) { _, mut memory =>
+                    if memory.get()? == .Some(0) { memory.set(1)? } else { memory.clear()? }
+                }?
+            }?
+        }
+        assert ShelfLog.steps() == ["read xyz-49", "write xyz-49 1", "read xyz-49", "erase xyz-49"]
+    }
+}
+
+test "remember keeps a struct" {
+    provide { Shelf.Recorder("", "") } {
+        for _ in 0..5 {
+            let _ = Flow.run(chat_event("private")) { mut flow =>
+                let options = MemoryOptions<Counts> { initial: .Some(Counts {}) }
+                flow.remember(move options) { _, mut memory =>
+                    let is_full = (memory.get()? ?? Counts {}).baz.is_some()
+                    if is_full { memory.clear()? } else { memory.edit(add_count)? }
+                }?
+            }?
+        }
+        assert ShelfLog.steps() == [
+            "read 7",
+            r#"write 7 {"foo":0}"#,
+            "read 7",
+            r#"write 7 {"foo":1,"bar":0}"#,
+            "read 7",
+            r#"write 7 {"foo":1,"bar":1,"baz":0}"#,
+            "read 7",
+            "erase 7",
+            "read 7",
+            r#"write 7 {"foo":0}"#,
+        ]
+    }
+}
+
+test "two memories let the event through" {
+    let seen: Vec<Event> = []
+    provide { Shelf.Recorder("", "") } {
+        let _ = Flow.run(chat_event("private")) { mut flow =>
+            flow.remember<i64>(MemoryOptions { prefix: "a-" }) { mut flow, _ =>
+                flow.remember<i64>(MemoryOptions { prefix: "b-" }) { mut flow, _ =>
+                    flow.handle { mut flow => seen.push(flow.event.clone()) }
+                }?
+            }?
+        }?
+    }
+    assert seen == [chat_event("private")]
+}
+
+test "the second of two memories has no value to read without a key" {
+    provide { Shelf.Recorder("", "") } {
+        let result = try {
+            Flow.run(chat_event("private")) { mut flow =>
+                flow.remember<i64>(MemoryOptions { prefix: "a-" }) { mut flow, _ =>
+                    let options = MemoryOptions<i64> { prefix: "b-", key: .Custom(.None) }
+                    flow.remember<i64>(move options) { _, mut second => let _ = second.get()? }?
+                }?
+            }?
+        }
+        assert result is .Err(MemoryFailed.NoKey)
+    }
+}
+
+test "the second of two memories has no value to set without a key" {
+    provide { Shelf.Recorder("", "") } {
+        let result = try {
+            Flow.run(chat_event("private")) { mut flow =>
+                flow.remember<i64>(MemoryOptions { prefix: "a-" }) { mut flow, _ =>
+                    let options = MemoryOptions<i64> { prefix: "b-", key: .Custom(.None) }
+                    flow.remember<i64>(move options) { _, mut second => second.set(0)? }?
+                }?
+            }?
+        }
+        assert result is .Err(MemoryFailed.NoKey)
+    }
+}
+
+test "two memories write nothing after a failure" {
+    provide { Shelf.Recorder("", "") } {
+        let result = try {
+            Flow.run(chat_event("private")) { mut flow =>
+                flow.remember<i64>(MemoryOptions { prefix: "a-" }) { mut flow, mut first =>
+                    flow.remember<i64>(MemoryOptions { prefix: "b-" }) { _, mut second =>
+                        first.set(0)?
+                        second.set(0)?
+                        fail MemoryFailed.Shelf(ShelfFailed { reason: "the handler failed" })
+                    }?
+                }?
+            }?
+        }
+        assert result.is_err()
+        assert ShelfLog.steps() == ["read a-7", "read b-7"]
+    }
+}
+
+test "two memories keep their values apart" {
+    provide { Shelf.Recorder("", "") } {
+        for _ in 0..5 {
+            let _ = Flow.run(chat_event("private")) { mut flow =>
+                let counts = MemoryOptions<Counts> { prefix: "a-", initial: .Some(Counts {}) }
+                flow.remember(move counts) { mut flow, mut counts =>
+                    let total = MemoryOptions<i64> { prefix: "b-", initial: .Some(-1) }
+                    flow.remember(move total) { _, mut total =>
+                        let is_full = (counts.get()? ?? Counts {}).baz.is_some()
+                        if is_full {
+                            counts.clear()?
+                            total.clear()?
+                        } else {
+                            counts.edit(add_count)?
+                            total.edit { total => total + 1 }?
+                        }
+                    }?
+                }?
+            }?
+        }
+        let steps = ShelfLog.steps()
+        assert steps_of(steps, "a-7") == [
+            "read a-7",
+            r#"write a-7 {"foo":0}"#,
+            "read a-7",
+            r#"write a-7 {"foo":1,"bar":0}"#,
+            "read a-7",
+            r#"write a-7 {"foo":1,"bar":1,"baz":0}"#,
+            "read a-7",
+            "erase a-7",
+            "read a-7",
+            r#"write a-7 {"foo":0}"#,
+        ]
+        assert steps_of(steps, "b-7") == [
+            "read b-7",
+            "write b-7 0",
+            "read b-7",
+            "write b-7 1",
+            "read b-7",
+            "write b-7 2",
+            "read b-7",
+            "erase b-7",
+            "read b-7",
+            "write b-7 0",
+        ]
+    }
+}
+
+priv fn steps_of(steps: Vec<str>, key: str) -> Vec<str> {
+    let own: Vec<str> = []
+    for step in steps {
+        if step.contains(key) { own.push(step.clone()) }
+    }
+    own
+}
+
+/// Which numbers a chat has counted so far.
+@derive(std.Json, Eq, Show)
+priv struct Counts {
+    @std.Json(omit_empty) foo: Option<i64> = .None
+    @std.Json(omit_empty) bar: Option<i64> = .None
+    @std.Json(omit_empty) baz: Option<i64> = .None
+}
+
+/// Goes one step further: adds a number each time, and counts the ones before up.
+priv fn add_count(counts: Counts) -> Counts {
+    match counts {
+        Counts { foo: .None, .. } => Counts { foo: .Some(0) },
+        Counts { bar: .None, .. } => Counts { foo: .Some(1), bar: .Some(0) },
+        _ => Counts { foo: counts.foo, bar: .Some(1), baz: .Some(0) },
+    }
+}

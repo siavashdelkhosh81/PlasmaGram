@@ -1,0 +1,68 @@
+namespace plasmagram
+
+/// This object represents an incoming update. At most one of the optional fields is there.
+@derive(std.Json, Eq, Show)
+pub struct Update {
+    /// The update's unique identifier.
+    pub update_id: i64 = 0
+    /// New incoming message of any kind - text, photo, sticker, etc.
+    @std.Json(omit_empty) pub message: Option<Message> = .None
+    /// New version of a message that is known to the bot and was edited.
+    @std.Json(omit_empty) pub edited_message: Option<Nested<Message>> = .None
+    /// New incoming channel post of any kind - text, photo, sticker, etc.
+    @std.Json(omit_empty) pub channel_post: Option<Nested<Message>> = .None
+    /// New version of a channel post that is known to the bot and was edited.
+    @std.Json(omit_empty) pub edited_channel_post: Option<Nested<Message>> = .None
+    /// The bot was connected to or disconnected from a business account, or a user edited an
+    /// existing connection with the bot
+    @std.Json(omit_empty) pub business_connection: Option<BusinessConnection> = .None
+    /// New message from a connected business account
+    @std.Json(omit_empty) pub business_message: Option<Nested<Message>> = .None
+    /// New version of a message from a connected business account
+    @std.Json(omit_empty) pub edited_business_message: Option<Nested<Message>> = .None
+    /// Messages were deleted from a connected business account
+    @std.Json(omit_empty) pub deleted_business_messages: Option<BusinessMessagesDeleted> = .None
+    /// New guest message.
+    @std.Json(omit_empty) pub guest_message: Option<Nested<Message>> = .None
+    /// A reaction to a message was changed by a user.
+    @std.Json(omit_empty) pub message_reaction: Option<MessageReactionUpdated> = .None
+    /// Reactions to a message with anonymous reactions were changed.
+    @std.Json(omit_empty) pub message_reaction_count: Option<MessageReactionCountUpdated> = .None
+    /// New incoming inline query
+    @std.Json(omit_empty) pub inline_query: Option<InlineQuery> = .None
+    /// The result of an inline query that was chosen by a user and sent to their chat partner.
+    @std.Json(omit_empty) pub chosen_inline_result: Option<ChosenInlineResult> = .None
+    /// New incoming callback query
+    @std.Json(omit_empty) pub callback_query: Option<CallbackQuery> = .None
+    /// New incoming query from a widget in a message sent by the bot or via the bot
+    @std.Json(omit_empty) pub widget_query: Option<WidgetQuery> = .None
+    /// New incoming query from a forwarded message with a shared widget
+    @std.Json(omit_empty) pub shared_widget_query: Option<SharedWidgetQuery> = .None
+    /// New incoming shipping query.
+    @std.Json(omit_empty) pub shipping_query: Option<ShippingQuery> = .None
+    /// New incoming pre-checkout query.
+    @std.Json(omit_empty) pub pre_checkout_query: Option<PreCheckoutQuery> = .None
+    /// A user purchased paid media with a non-empty payload sent by the bot in a non-channel chat
+    @std.Json(omit_empty) pub purchased_paid_media: Option<PaidMediaPurchased> = .None
+    /// New poll state.
+    @std.Json(omit_empty) pub poll: Option<Poll> = .None
+    /// A user changed their answer in a non-anonymous poll.
+    @std.Json(omit_empty) pub poll_answer: Option<PollAnswer> = .None
+    /// The bot's chat member status was updated in a chat.
+    @std.Json(omit_empty) pub my_chat_member: Option<ChatMemberUpdated> = .None
+    /// A chat member's status was updated in a chat.
+    @std.Json(omit_empty) pub chat_member: Option<ChatMemberUpdated> = .None
+    /// A request to join the chat has been sent.
+    @std.Json(omit_empty) pub chat_join_request: Option<ChatJoinRequest> = .None
+    /// A chat boost was added or changed.
+    @std.Json(omit_empty) pub chat_boost: Option<ChatBoostUpdated> = .None
+    /// A boost was removed from a chat.
+    @std.Json(omit_empty) pub removed_chat_boost: Option<ChatBoostRemoved> = .None
+    /// A new bot was created to be managed by the bot, or token or owner of a managed bot was
+    /// changed
+    @std.Json(omit_empty) pub managed_bot: Option<ManagedBotUpdated> = .None
+    /// User payment subscription has changed
+    @std.Json(omit_empty) pub subscription: Option<BotSubscriptionUpdated> = .None
+    /// A user asked the bot to stop the generation of a message
+    @std.Json(omit_empty) pub stopped_message_generation: Option<MessageGenerationStopped> = .None
+}

@@ -1,0 +1,47 @@
+namespace plasmagram
+
+// What a route hands to its handler: the part of the update it fits, never optional.
+
+/// A message or channel post whose text or caption fits.
+pub struct TextHit {
+    pub message: Message
+    pub found: Found
+}
+
+pub struct CommandHit {
+    pub message: Message
+    pub text: str
+    pub command: Command
+}
+
+pub struct ButtonHit {
+    pub query: CallbackQuery
+    pub data: str
+    pub found: Found
+}
+
+pub struct GameHit {
+    pub query: CallbackQuery
+    pub short_name: str
+    pub found: Found
+}
+
+pub struct InlineQueryHit {
+    pub query: InlineQuery
+    pub found: Found
+}
+
+pub struct ChosenResultHit {
+    pub result: ChosenInlineResult
+    pub found: Found
+}
+
+pub struct CheckoutHit {
+    pub query: PreCheckoutQuery
+    pub found: Found
+}
+
+pub struct ShippingHit {
+    pub query: ShippingQuery
+    pub found: Found
+}

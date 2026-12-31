@@ -1,0 +1,111 @@
+namespace plasmagram
+
+test "the pattern for any text fits every text" {
+    assert Pattern.any().find("hi") == .Some(Found { text: "hi" })
+    assert Pattern.any().find("") == .Some(Found { text: "" })
+    assert Pattern.exact("a").or(Pattern.any()).find("b") == .Some(Found { text: "b" })
+}
+
+test "match_button looks at the data of a pressed button" {
+    let event = full_event()?
+    assert event.match_button(Pattern.exact("cb")) == .Some(Found { text: "cb" })
+    assert event.match_button(Pattern.regex("^c.")?) == .Some(Found { text: "cb" })
+    assert event.match_button(Pattern.exact("bb")) == .None
+}
+
+test "is_in_chat looks at the type of the chat" {
+    let event = full_event()?
+    assert event.is_in_chat(["private"])
+    assert event.is_in_chat(["channel", "private"])
+    assert !event.is_in_chat(["group"])
+}
+
+test "match_game looks at the name of the game" {
+    let event = full_event()?
+    assert event.match_game(Pattern.exact("game")) == .Some(Found { text: "game" })
+    assert event.match_game(Pattern.regex("^ga..$")?) == .Some(Found { text: "game" })
+    assert event.match_game(Pattern.exact("xy")) == .None
+}
+
+test "match_inline_query looks at the text of the query" {
+    let event = full_event()?
+    assert event.match_inline_query(Pattern.exact("iq")) == .Some(Found { text: "iq" })
+    assert event.match_inline_query(Pattern.regex("^i.")?) == .Some(Found { text: "iq" })
+    assert event.match_inline_query(Pattern.exact("cb")) == .None
+}
+
+test "match_chosen_result looks at the id of the result" {
+    let event = full_event()?
+    assert event.match_chosen_result(Pattern.exact("p")) == .Some(Found { text: "p" })
+    assert event.match_chosen_result(Pattern.regex("^p")?) == .Some(Found { text: "p" })
+    assert event.match_chosen_result(Pattern.exact("q")) == .None
+}
+
+test "match_checkout looks at the pre-checkout payload" {
+    let event = full_event()?
+    assert event.match_checkout(Pattern.exact("pcq")) == .Some(Found { text: "pcq" })
+    assert event.match_checkout(Pattern.regex("^p.q")?) == .Some(Found { text: "pcq" })
+    assert event.match_checkout(Pattern.exact("pq")) == .None
+}
+
+test "match_shipping looks at the shipping payload" {
+    let event = full_event()?
+    assert event.match_shipping(Pattern.exact("sq")) == .Some(Found { text: "sq" })
+    assert event.match_shipping(Pattern.regex("^s.")?) == .Some(Found { text: "sq" })
+    assert event.match_shipping(Pattern.exact("sp")) == .None
+}
+
+test "fits checks an event against a filter" {
+    let event = full_event()?
+    assert event.fits(":text")?
+    assert !event.fits(":photo")?
+}
+
+test "match_text looks at the text of a message" {
+    let event = full_event()?
+    assert event.match_text(Pattern.exact("a")).is_some()
+    assert event.match_text(Pattern.exact("b")).is_none()
+}
+
+// These tests are about types. The type written on each `let` is the
+// check here: the test compiles only if it is right.
+test "each check hands over what it found" {
+    let found: Option<Found> = text_event("123").match_text(Pattern.exact("123"))
+    assert found == .Some(Found { text: "123" })
+
+    let command: Option<Command> = command_event("/123", 4).match_command(["123"])
+    assert command == .Some(Command { name: "123", args: "" })
+
+    let game: Option<str> = must(game_event("123").callback_query())?.game_short_name
+    assert game == .Some("123")
+
+    let query_id: str = must(inline_query_event("123").inline_query())?.id
+    assert query_id == ""
+
+    let contact = Contact { phone_number: "555" }
+    let shared = event_of(Update { message: .Some(Message { contact: .Some(contact) }) })
+    assert shared.fits(":contact")?
+    let message = must(shared.message())?
+    let phone_number: str = must(message.contact.clone())?.phone_number
+    assert phone_number == "555"
+
+    let chat_type: str = must(chat_event("private").any_chat())?.type
+    assert chat_type == "private"
+}
+
+test "a pattern hands over what its groups matched" {
+    let pattern = Pattern.regex("^buy (\\d+)( now)?$")?
+    assert pattern.find("buy 12") == .Some(Found { text: "buy 12", groups: [.Some("12"), .None] })
+}
+
+test "a broken regular expression is refused" {
+    assert (try Pattern.regex("(")) is .Err(BadPattern { .. })
+}
+
+test "match_text reads captions, but not the message under a button" {
+    let photo = event_of(Update { message: .Some(Message { caption: .Some("hi") }) })
+    assert photo.match_text(Pattern.exact("hi")) == .Some(Found { text: "hi" })
+
+    let query = CallbackQuery { message: .Some(Message { text: .Some("hi") }) }
+    assert event_of(Update { callback_query: .Some(query) }).match_text(Pattern.exact("hi")) == .None
+}

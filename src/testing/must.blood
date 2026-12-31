@@ -1,0 +1,6 @@
+namespace plasmagram
+
+@derive(Show) priv struct Missing {}
+
+/// The value, which the test cannot go on without.
+priv fn must<T>(move value: Option<T>) -> T fails { Missing } { value ?? fail Missing {} }

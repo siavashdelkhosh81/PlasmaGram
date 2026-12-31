@@ -1,0 +1,248 @@
+namespace plasmagram
+
+/// Your bot: one account that receives updates and hands them to your routes.
+pub shareable service Robot {
+    /// Whether the bot knows its own account, which it needs before it can take updates.
+    fn is_ready() -> bool;
+    /// Asks Telegram for the bot's account, unless it is known. Waits and tries again when Telegram
+    /// is down or busy. Calls at the same time share one request.
+    fn prepare() -> () fails { CallFailed };
+    fn account() -> BotFullInfo fails { NotReady };
+    /// Whether `Robot.listen` is running.
+    fn is_listening() -> bool;
+    /// Ends `Robot.listen` after the update it is working on. Does nothing when it is not running.
+    fn halt() -> ();
+
+    // What `Robot.listen` and `Hook` use, so that only one of them takes the updates.
+
+    /// Marks the bot as listening. Returns false when it listens already.
+    fn start_listening() -> bool fails { ListenFailed };
+    fn stop_listening() -> ();
+    /// Whether `halt` was called since the bot started to listen.
+    fn is_halted() -> bool;
+    /// Returns when `halt` is called.
+    fn wait_for_halt() -> ();
+    /// Marks the bot as fed by a hook. Returns false when it is listening.
+    fn use_hook() -> bool;
+
+    // The answers that `Hook` still has to give, so that a handler can put a call into one.
+
+    /// Keeps the answer of one request open. Returns the ticket to claim it with.
+    fn open_answer(move signals: std.sync.Sink<HookSignal>) -> u64;
+    /// Puts a call into the answer. Returns false when the answer is taken already.
+    fn offer_answer(ticket: u64, body: str) -> bool;
+    /// Takes the answer, so that no call can go into it. Returns false when a call did.
+    fn close_answer(ticket: u64) -> bool;
+}
+
+pub struct RobotOptions {
+    /// The bot's account, if you know it. Saves a call to Telegram at the start.
+    pub account: Option<BotFullInfo> = .None
+}
+
+/// The bot does not know its account yet. Call `Robot.prepare` first.
+@derive(Copy, Eq, Show)
+pub struct NotReady {}
+
+priv struct RobotState {
+    account: Option<BotFullInfo> = .None
+    /// Set while the account is asked for. Cancelled when the answer is in.
+    asking: Option<std.tasks.CancelSource> = .None
+    /// Why the last request for the account failed.
+    failure: Option<CallFailed> = .None
+    listening: bool = false
+    /// `halt` was called, and `listen` has not returned yet.
+    halting: bool = false
+    hooked: bool = false
+    /// The requests of a hook that are not answered yet, by ticket.
+    open: Vec<(u64, std.sync.Sink<HookSignal>)> = []
+    last_ticket: u64 = 0
+}
+
+/// What `prepare` has to do.
+priv enum Preparation {
+    Done
+    Ask(std.tasks.CancelSource)
+    Wait(std.tasks.CancelSource)
+}
+
+pub layer Robot.Live(move options: RobotOptions): Robot needs { Telegram, std.tasks.Tasks } {
+    let state: Shared<std.sync.Mutex<RobotState>> = start_state(options)
+    defer release_state(move state)
+    /// Wakes `listen` when the bot is halted.
+    let halts: std.sync.Channel<bool> = std.sync.Channel<bool>.new(0)
+    defer release_halts(move halts)
+
+    fn is_ready() -> bool { state.with_mutex { state => state.account.is_some() } }
+
+    fn prepare() -> () fails { CallFailed } {
+        let step = state.with_mutex { mut state => next_preparation(mut state) }
+        match move step {
+            .Done => (),
+            .Ask(asked) => {
+                let outcome = persist({ => try Telegram.get_me() })
+                state.with_mutex { mut state => remember_answer(mut state, outcome) }
+                asked.cancel()
+                std.tasks.CancelSource.close(move asked)
+                let _ = outcome?
+            }
+            .Wait(asked) => {
+                asked.token().wait()
+                std.tasks.CancelSource.close(move asked)
+                let failure = state.with_mutex { state => state.failure.clone() }
+                if failure is .Some(failure) { fail failure }
+            }
+        }
+    }
+
+    fn account() -> BotFullInfo fails { NotReady } {
+        state.with_mutex { state => state.account.clone() } ?? fail NotReady {}
+    }
+
+    fn is_listening() -> bool { state.with_mutex { state => state.listening } }
+
+    fn halt() -> () {
+        // Sent under the lock, so that `stop_listening` cannot miss it.
+        state.with_mutex { mut state =>
+            if mark_halting(mut state) { let _ = halts.try_send(true) }
+        }
+    }
+
+    fn start_listening() -> bool fails { ListenFailed } {
+        let started = state.with_mutex { mut state => mark_listening(mut state) }
+        started?
+    }
+
+    fn stop_listening() -> () {
+        state.with_mutex { mut state => state.listening = false }
+        // A halt that nobody waited for must not end the next `listen`.
+        while halts.try_recv().is_ok() {}
+    }
+
+    fn is_halted() -> bool { state.with_mutex { state => state.halting } }
+
+    fn wait_for_halt() -> () {
+        // The channel stays open for as long as the robot lives.
+        match try halts.recv() {
+            .Ok(_) => (),
+            .Err(_) => (),
+        }
+    }
+
+    fn use_hook() -> bool {
+        state.with_mutex { mut state =>
+            if state.listening { return false }
+            state.hooked = true
+            true
+        }
+    }
+
+    fn open_answer(move signals: std.sync.Sink<HookSignal>) -> u64 {
+        state.with_mutex { mut state =>
+            state.last_ticket += 1
+            state.open.push((state.last_ticket, move signals))
+            state.last_ticket
+        }
+    }
+
+    fn offer_answer(ticket: u64, body: str) -> bool {
+        let open = state.with_mutex { mut state => take_open(mut state, ticket) }
+        if move open is .Some(signals) {
+            let _ = signals.try_send(.Reply(body.clone()))
+            std.sync.Sink.release(move signals)
+            return true
+        }
+        false
+    }
+
+    fn close_answer(ticket: u64) -> bool {
+        let open = state.with_mutex { mut state => take_open(mut state, ticket) }
+        if move open is .Some(signals) {
+            std.sync.Sink.release(move signals)
+            return true
+        }
+        false
+    }
+}
+
+priv fn start_state(options: RobotOptions) -> Shared<std.sync.Mutex<RobotState>> {
+    Shared.new_mutex(RobotState { account: options.account.clone() })
+}
+
+priv fn release_state(move state: Shared<std.sync.Mutex<RobotState>>) {
+    Shared.release_mutex_with(move state) { move state =>
+        close_source(move state.asking)
+        for (_, signals) in move state.open { std.sync.Sink.release(move signals) }
+    }
+}
+
+priv fn release_halts(move halts: std.sync.Channel<bool>) { std.sync.Channel.release(move halts) }
+
+priv fn close_source(move kept: Option<std.tasks.CancelSource>) {
+    if move kept is .Some(source) { std.tasks.CancelSource.close(move source) }
+}
+
+priv fn next_preparation(mut state: RobotState) -> Preparation {
+    if state.account.is_some() { return .Done }
+    if state.asking is .Some(asked) { return .Wait(asked.share()) }
+    let asked = std.tasks.CancelSource.new()
+    close_source(std.mem.replace(mut state.asking, .Some(asked.share())))
+    state.failure = .None
+    .Ask(move asked)
+}
+
+priv fn remember_answer(mut state: RobotState, outcome: Result<BotFullInfo, CallFailed>) {
+    match outcome {
+        .Ok(account) => state.account = .Some(account.clone()),
+        .Err(failure) => state.failure = .Some(failure.clone()),
+    }
+    close_source(std.mem.replace(mut state.asking, .None))
+}
+
+priv fn mark_listening(mut state: RobotState) -> Result<bool, ListenFailed> {
+    if state.listening { return .Ok(false) }
+    if state.hooked { return .Err(.HookInUse) }
+    state.listening = true
+    state.halting = false
+    .Ok(true)
+}
+
+/// Marks the bot as halting. Returns true the first time, while it listens.
+priv fn mark_halting(mut state: RobotState) -> bool {
+    if !state.listening || state.halting { return false }
+    state.halting = true
+    true
+}
+
+priv fn release_sink(move kept: Option<std.sync.Sink<HookSignal>>) {
+    if move kept is .Some(signals) { std.sync.Sink.release(move signals) }
+}
+
+/// Removes the answer of this ticket from the open ones.
+priv fn take_open(mut state: RobotState, ticket: u64) -> Option<std.sync.Sink<HookSignal>> {
+    let found: Option<std.sync.Sink<HookSignal>> = .None
+    for (number, signals) in move std.mem.replace(mut state.open, []) {
+        if number == ticket { release_sink(std.mem.replace(mut found, .Some(move signals))) } else { state.open.push((number, move signals)) }
+    }
+    move found
+}
+
+/// Runs the routes for one update that you got yourself. Gives back the failure of a handler.
+pub fn Robot.handle<X: std.Show>(
+    update: Update,
+    routes: (mut Flow) -> Result<(), X>,
+) -> Result<(), HandlerFailure<X>> needs { Robot } fails { NotReady } {
+    run_routes(Event { update: update.clone(), account: Robot.account()? }, 0, routes)
+}
+
+priv fn run_routes<X: std.Show>(
+    move event: Event,
+    answer_ticket: u64,
+    routes: (mut Flow) -> Result<(), X>,
+) -> Result<(), HandlerFailure<X>> {
+    let flow = Flow { event: event.clone(), answer_ticket }
+    match move routes(mut flow) {
+        .Ok(_) => .Ok(()),
+        .Err(error) => .Err(HandlerFailure { error, event }),
+    }
+}

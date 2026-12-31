@@ -1,0 +1,14 @@
+namespace plasmagram
+
+test "a rich message can be sent from an answer" {
+    let content = InlineAnswer.rich(InputRichMessage {})
+    assert content == InputMessageContent.Rich(InputRichMessageContent {})
+}
+
+test "a widget can be sent from an answer" {
+    assert_json_equal(std.json.encode(InlineAnswer.widget("<b>hi</b>")), r#"{"html":"<b>hi</b>"}"#)?
+}
+
+test "a shared widget can be sent from an answer" {
+    assert_json_equal(std.json.encode(InlineAnswer.shared_widget("abc")), r#"{"widget_id":"abc"}"#)?
+}

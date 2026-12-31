@@ -1,0 +1,113 @@
+namespace plasmagram
+
+/// Steers `Telegram.Fake`: says how it answers, and tells which calls it got.
+pub shareable service Script {
+    /// Uses this step for the next call of the method that has none yet.
+    fn add(method: str, step: Step) -> ();
+    /// The calls so far, oldest first.
+    fn calls() -> Vec<SentCall>;
+}
+
+/// How the fake treats one call.
+@derive(Eq, Show)
+pub enum Step {
+    /// Gives this JSON as the result.
+    Answer(str)
+    AnswerAfter { ms: i64, result: str }
+    Refuse { code: i64, retry_after: Option<i64> }
+    RefuseAfter { ms: i64, code: i64 }
+    /// Fails as if the network were down.
+    Drop
+    /// Never answers. The caller has to give up.
+    Hang
+}
+
+@derive(Eq, Show)
+pub struct SentCall {
+    pub method: str
+    pub payload: Payload
+}
+
+/// A Telegram that follows a script. Calls without a step get what a quiet bot would see: no
+/// updates, no webhook, and a refusal for everything else.
+pub layer Telegram.Fake: Telegram, Script needs { std.tasks.Tasks } {
+    let steps: Shared<std.sync.Mutex<Vec<(str, Step)>>> = Shared.new_mutex([])
+    let sent: Shared<std.sync.Mutex<Vec<SentCall>>> = Shared.new_mutex([])
+    defer release_steps(move steps)
+    defer release_sent(move sent)
+
+    fn add(method: str, step: Step) -> () {
+        steps.with_mutex { mut steps => steps.push((method.clone(), step.clone())) }
+    }
+    fn calls() -> Vec<SentCall> { sent.with_mutex { sent => sent.clone() } }
+    fn call(method: str, payload: Payload) -> str fails { CallFailed } {
+        sent.with_mutex { mut sent => sent.push(SentCall { method: method.clone(), payload: payload.clone() }) }
+        let step = steps.with_mutex { mut steps => take_step(mut steps, method) }
+        play(method, step ?? quiet_step(method))?
+    }
+    /// Goes by the script like a call of the method "download". The answer is the file's content.
+    fn fetch(file_path: str) -> Vec<u8> fails { CallFailed } {
+        sent.with_mutex { mut sent => sent.push(SentCall { method: "download", payload: .Text(file_path.clone()) }) }
+        let step = steps.with_mutex { mut steps => take_step(mut steps, "download") }
+        std.bytes.of_str(play("download", step ?? quiet_step("download"))?).clone()
+    }
+}
+
+fn release_steps(move steps: Shared<std.sync.Mutex<Vec<(str, Step)>>>) { Shared.release_mutex(move steps) }
+
+fn release_sent(move sent: Shared<std.sync.Mutex<Vec<SentCall>>>) { Shared.release_mutex(move sent) }
+
+/// How often the fake got this method.
+priv fn call_count(method: str) -> u64 needs { Script } {
+    let count: u64 = 0
+    for call in Script.calls() {
+        if call.method == method { count += 1 }
+    }
+    count
+}
+
+/// Takes the oldest step for this method off the list.
+fn take_step(mut steps: Vec<(str, Step)>, method: str) -> Option<Step> {
+    for i in 0..steps.len() {
+        if steps[i].0 == method { return try { steps.remove(i)?.1 } }
+    }
+    .None
+}
+
+fn quiet_step(method: str) -> Step {
+    match method {
+        "getUpdates" => .Answer("[]"),
+        "deleteWebhook" => .Answer("true"),
+        _ => .Refuse { code: 404, retry_after: .None },
+    }
+}
+
+fn play(method: str, step: Step) -> str needs { std.tasks.Tasks } fails { CallFailed } {
+    match step {
+        .Answer(result) => result.clone(),
+        .AnswerAfter { ms, result } => {
+            std.tasks.sleep(std.time.millis(ms)) ?? ()
+            result.clone()
+        }
+        .Refuse { code, retry_after } => fail CallFailed.Refused(Refused {
+            method: method.clone(),
+            code,
+            description: "refused by the script",
+            parameters: ResponseParameters { retry_after },
+        }),
+        .RefuseAfter { ms, code } => {
+            std.tasks.sleep(std.time.millis(ms)) ?? ()
+            play(method, .Refuse { code, retry_after: .None })?
+        }
+        .Drop => fail CallFailed.Unreachable(Unreachable { method: method.clone(), reason: "dropped by the script" }),
+        .Hang => {
+            std.tasks.sleep(std.time.seconds(1_000_000_000)) ?? ()
+            fail CallFailed.Unreachable(Unreachable { method: method.clone(), reason: "given up" })
+        }
+    }
+}
+
+/// What Telegram answers when it has sent a message.
+priv fn sent_message_json(id: u64) -> str {
+    r#"{"message_id":ID,"date":0,"chat":{"id":7,"type":"private"}}"#.replace("ID", "$id")
+}

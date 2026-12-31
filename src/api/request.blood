@@ -1,0 +1,116 @@
+namespace plasmagram
+
+// One call over the network: build the request, send it, and read Telegram's answer.
+
+/// The shape of every answer of the Bot API.
+@derive(std.Json)
+priv struct Answer {
+    ok: bool
+    @std.Json(omit_empty) result: Option<std.json.Value> = .None
+    @std.Json(omit_empty) error_code: Option<i64> = .None
+    @std.Json(omit_empty) description: Option<str> = .None
+    @std.Json(omit_empty) parameters: Option<ResponseParameters> = .None
+}
+
+/// Calls a method and returns its result as JSON.
+priv fn send_call(
+    options: TelegramOptions,
+    token: str,
+    method: str,
+    payload: Payload,
+) -> str needs { std.sys.Fs, std.sys.Random, http.Client } fails { CallFailed } {
+    let response = try {
+        http.Client.execute(call_request(options, token, method, payload)?)?
+    } catch {
+        http.ClientError.Request { url, kind, .. } => fail unreachable_call(options, method, .None, "$url: $kind"),
+        http.ClientError.Response { url, status, kind, .. } => fail unreachable_call(
+            options,
+            method,
+            .Some(("$status", "unreadable answer")),
+            "$url: $kind",
+        ),
+        UploadFailed { reason, .. } => fail CallFailed.Unreachable(Unreachable {
+            method: method.clone(),
+            reason: " $reason",
+        }),
+        http.InvalidHeader.EmptyName
+        | http.InvalidHeader.BadNameByte { .. }
+        | http.InvalidHeader.BadValueByte { .. }
+        | http.InvalidHeader.EmptyBearerToken => fail unreachable_call(options, method, .None, "invalid header"),
+    }
+    read_answer(options, method, response)?
+}
+
+priv fn call_request(
+    options: TelegramOptions,
+    token: str,
+    method: str,
+    payload: Payload,
+) -> http.ClientRequest needs { std.sys.Fs, std.sys.Random, http.Client } fails { UploadFailed, http.InvalidHeader } {
+    let url = "${without_trailing_slash(options.root)}/bot$token/${environment(options)}$method"
+    let request = http.ClientRequest.post(url)
+    request.timeout = call_timeout(options)
+    if !payload.has_upload() {
+        let body = if payload == .Null { "{}" } else { payload.to_json_text() }
+        request.body = .Json { data: body }
+        return request
+    }
+    let form = Form.from_payload(payload)?
+    let request = http.ClientRequest.with_header(move request, "content-type", form.content_type)?
+    request.body = .Bytes { data: form.body.clone() }
+    request
+}
+
+/// The part of a URL that picks Telegram's test environment.
+priv fn environment(options: TelegramOptions) -> str { if options.test_environment { "test/" } else { "" } }
+
+priv fn call_timeout(options: TelegramOptions) -> http.ClientTimeout {
+    let wait_ms = options.timeout_seconds * 1000
+    http.ClientTimeout { headers_ms: wait_ms, total_ms: wait_ms }
+}
+
+priv fn without_trailing_slash(root: str) -> str {
+    if root.ends_with("/") { return root[0..root.len() - 1].clone() }
+    root.clone()
+}
+
+priv fn read_answer(
+    options: TelegramOptions,
+    method: str,
+    response: http.ClientResponse,
+) -> str fails { CallFailed } {
+    let status = response.status
+    let answer = try {
+        std.json.decode<Answer>(response.text()?)?
+    } catch {
+        http.ClientError.Request { .. } => fail unreadable_answer(options, method, status),
+        http.ClientError.Response { .. } => fail unreadable_answer(options, method, status),
+        std.json.Bad { .. } => fail unreadable_answer(options, method, status),
+    }
+    if answer.ok {
+        return match answer.result {
+            .Some(result) => result.encode(),
+            .None => fail unreadable_answer(options, method, status),
+        }
+    }
+    fail CallFailed.Refused(Refused {
+        method: method.clone(),
+        code: answer.error_code ?? status.to_i64(),
+        description: answer.description ?? "",
+        parameters: answer.parameters ?? ResponseParameters {},
+    })
+}
+
+priv fn unreadable_answer(options: TelegramOptions, method: str, status: u16) -> CallFailed {
+    unreachable_call(options, method, .Some(("$status", "not a Bot API answer")), "")
+}
+
+priv fn unreachable_call(
+    options: TelegramOptions,
+    method: str,
+    move status: Option<(str, str)>,
+    detail: str,
+) -> CallFailed {
+    let trouble = NetworkTrouble { status: move status, detail: detail.clone() }
+    CallFailed.Unreachable(Unreachable.from_trouble(method, trouble, options.show_private_errors))
+}

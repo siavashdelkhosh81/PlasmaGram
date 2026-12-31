@@ -1,0 +1,889 @@
+namespace plasmagram
+
+/// Describes the current status of a webhook.
+@derive(std.Json, Eq, Show)
+pub struct WebhookInfo {
+    /// Webhook URL, may be empty if webhook is not set up
+    @std.Json(omit_empty) pub url: Option<str> = .None
+    /// True, if a custom certificate was provided for webhook certificate checks
+    pub has_custom_certificate: bool = false
+    /// Number of updates awaiting delivery
+    pub pending_update_count: i64 = 0
+    /// Currently used webhook IP address
+    @std.Json(omit_empty) pub ip_address: Option<str> = .None
+    /// Unix time for the most recent error that happened when trying to deliver an update via
+    /// webhook
+    @std.Json(omit_empty) pub last_error_date: Option<i64> = .None
+    /// Error message in human-readable format for the most recent error that happened when trying
+    /// to deliver an update via webhook
+    @std.Json(omit_empty) pub last_error_message: Option<str> = .None
+    /// Unix time of the most recent error that happened when trying to synchronize available
+    /// updates with Telegram datacenters
+    @std.Json(omit_empty) pub last_synchronization_error_date: Option<i64> = .None
+    /// The maximum allowed number of simultaneous HTTPS connections to the webhook for update
+    /// delivery
+    @std.Json(omit_empty) pub max_connections: Option<i64> = .None
+    /// A list of update types the bot is subscribed to.
+    @std.Json(omit_empty) pub allowed_updates: Option<Vec<str>> = .None
+}
+
+/// This object describes the types of gifts that can be gifted to a user or a chat.
+@derive(std.Json, Eq, Show, Copy)
+pub struct AcceptedGiftTypes {
+    /// True, if unlimited regular gifts are accepted
+    pub unlimited_gifts: bool = false
+    /// True, if limited regular gifts are accepted
+    pub limited_gifts: bool = false
+    /// True, if unique gifts or gifts that can be upgraded to unique for free are accepted
+    pub unique_gifts: bool = false
+    /// True, if a Telegram Premium subscription is accepted
+    pub premium_subscription: bool = false
+    /// True, if transfers of unique gifts from channels are accepted
+    pub gifts_from_channels: bool = false
+}
+
+/// This object represents a Telegram user or bot.
+@derive(std.Json, Eq, Show)
+pub struct User {
+    /// Unique identifier for this user or bot.
+    pub id: i64 = 0
+    /// True, if this user is a bot
+    pub is_bot: bool = false
+    /// User's or bot's first name
+    pub first_name: str = ""
+    /// User's or bot's last name
+    @std.Json(omit_empty) pub last_name: Option<str> = .None
+    /// User's or bot's username
+    @std.Json(omit_empty) pub username: Option<str> = .None
+    /// IETF language tag of the user's language
+    @std.Json(omit_empty) pub language_code: Option<str> = .None
+    /// True, if this user is a Telegram Premium user
+    @std.Json(omit_empty) pub is_premium: Option<bool> = .None
+    /// True, if this user added the bot to the attachment menu
+    @std.Json(omit_empty) pub added_to_attachment_menu: Option<bool> = .None
+}
+
+/// This object contains full information about the bot itself.
+@derive(std.Json, Eq, Show)
+pub struct BotFullInfo {
+    /// Unique identifier for this bot.
+    pub id: i64 = 0
+    /// Always True
+    pub is_bot: bool = true
+    /// Bot's first name
+    pub first_name: str = ""
+    /// Bot's username
+    @std.Json(omit_empty) pub username: Option<str> = .None
+    /// If non-empty, the list of all active usernames of the bot
+    @std.Json(omit_empty) pub active_usernames: Option<Vec<str>> = .None
+    /// True, if the bot can be added to groups
+    pub can_join_groups: bool = false
+    /// True, if privacy mode is disabled for the bot
+    pub can_read_all_group_messages: bool = false
+    /// True, if the bot supports guest queries from chats it is not a member of
+    pub supports_guest_queries: bool = false
+    /// True, if the bot supports inline queries
+    pub supports_inline_queries: bool = false
+    /// Placeholder for inline queries, which is shown in the input field after the bot's username;
+    /// omitted if the default placeholder is used
+    @std.Json(omit_empty) pub inline_query_placeholder: Option<str> = .None
+    /// True, if the bot requests the location of the user with every inline query
+    pub needs_inline_query_location: bool = false
+    /// True, if the bot can be connected to a user account to manage it
+    pub can_connect_to_business: bool = false
+    /// True, if the bot has a main Web App
+    pub has_main_web_app: bool = false
+    /// True, if the bot has forum topic mode enabled in private chats
+    pub has_topics_enabled: bool = false
+    /// True, if the bot allows users to create and delete topics in private chats
+    pub allows_users_to_create_topics: bool = false
+    /// True, if topics in private chats with the bot are shown in a sidebar
+    pub has_topic_sidebar: bool = false
+    /// True, if other bots can be created to be controlled by the bot
+    pub can_manage_bots: bool = false
+    /// True, if the bot supports join request queries and can be assigned to process them
+    pub supports_join_request_queries: bool = false
+}
+
+/// This object contains information about the bot that was created to be managed by the current
+/// bot.
+@derive(std.Json, Eq, Show)
+pub struct ManagedBotCreated {
+    /// Information about the bot.
+    pub bot: User = User {}
+}
+
+/// This object contains information about the creation, token update, or owner update of a bot that
+/// is managed by the current bot.
+@derive(std.Json, Eq, Show)
+pub struct ManagedBotUpdated {
+    /// User that created the bot
+    pub user: User = User {}
+    /// Information about the bot.
+    pub bot: User = User {}
+}
+
+/// Describes a service message about the chat owner leaving the chat.
+@derive(std.Json, Eq, Show)
+pub struct ChatOwnerLeft {
+    /// The user who will become the new owner of the chat if the previous owner does not return to
+    /// the chat
+    @std.Json(omit_empty) pub new_owner: Option<User> = .None
+}
+
+/// Describes a service message about an ownership change in the chat.
+@derive(std.Json, Eq, Show)
+pub struct ChatOwnerChanged {
+    /// The new owner of the chat
+    pub new_owner: User = User {}
+}
+
+/// Describes a service message about a chat being joined by a user from a community.
+@derive(std.Json, Eq, Show)
+pub struct CommunityChatJoined {
+    /// The community from which the chat was joined
+    pub community: Community = Community {}
+}
+
+/// This object describes the rating of a user based on their Telegram Star spendings.
+@derive(std.Json, Eq, Show, Copy)
+pub struct UserRating {
+    /// Current level of the user, indicating their reliability when purchasing digital goods and
+    /// services.
+    pub level: i64 = 0
+    /// Numerical value of the user's rating; the higher the rating, the better
+    pub rating: i64 = 0
+    /// The rating value required to get the current level
+    pub current_level_rating: i64 = 0
+    /// The rating value required to get to the next level; omitted if the maximum level was reached
+    @std.Json(omit_empty) pub next_level_rating: Option<i64> = .None
+}
+
+/// This object represents a chat.
+@derive(std.Json, Eq, Show)
+pub struct Chat {
+    /// Unique identifier for this chat.
+    pub id: i64 = 0
+    /// Type of the chat, can be either “private”, “group”, “supergroup” or “channel”
+    pub type: str = ""
+    /// Username, for private chats, supergroups and channels if available
+    @std.Json(omit_empty) pub username: Option<str> = .None
+    /// First name of the other party in a private chat
+    @std.Json(omit_empty) pub first_name: Option<str> = .None
+    /// Last name of the other party in a private chat
+    @std.Json(omit_empty) pub last_name: Option<str> = .None
+    /// Title, for supergroups, channels and group chats
+    @std.Json(omit_empty) pub title: Option<str> = .None
+    /// True, if the supergroup chat is a forum (has topics enabled)
+    @std.Json(omit_empty) pub is_forum: Option<bool> = .None
+    /// True, if the chat is the direct messages chat of a channel
+    @std.Json(omit_empty) pub is_direct_messages: Option<bool> = .None
+}
+
+/// This object contains full information about a chat.
+@derive(std.Json, Eq, Show)
+pub struct ChatFullInfo {
+    /// Unique identifier for this chat.
+    pub id: i64 = 0
+    /// Type of the chat, can be either “private”, “group”, “supergroup” or “channel”
+    pub type: str = ""
+    /// Username, for private chats, supergroups and channels if available
+    @std.Json(omit_empty) pub username: Option<str> = .None
+    /// First name of the other party in a private chat
+    @std.Json(omit_empty) pub first_name: Option<str> = .None
+    /// Last name of the other party in a private chat
+    @std.Json(omit_empty) pub last_name: Option<str> = .None
+    /// Identifier of the accent color for the chat name and backgrounds of the chat photo, reply
+    /// header, and link preview.
+    pub accent_color_id: i64 = 0
+    /// The maximum number of reactions that can be set on a message in the chat
+    pub max_reaction_count: i64 = 0
+    /// Chat photo
+    @std.Json(omit_empty) pub photo: Option<ChatPhoto> = .None
+    /// For private chats, the first audio added to the profile of the user
+    @std.Json(omit_empty) pub first_profile_audio: Option<Audio> = .None
+    /// If non-empty, the list of all active chat usernames; for private chats, supergroups and
+    /// channels
+    @std.Json(omit_empty) pub active_usernames: Option<Vec<str>> = .None
+    /// For private chats, the date of birth of the user
+    @std.Json(omit_empty) pub birthdate: Option<Birthdate> = .None
+    /// For private chats with business accounts, the intro of the business
+    @std.Json(omit_empty) pub business_intro: Option<BusinessIntro> = .None
+    /// For private chats with business accounts, the location of the business
+    @std.Json(omit_empty) pub business_location: Option<BusinessLocation> = .None
+    /// For private chats with business accounts, the opening hours of the business
+    @std.Json(omit_empty) pub business_opening_hours: Option<BusinessOpeningHours> = .None
+    /// For private chats, the rating of the user if any
+    @std.Json(omit_empty) pub rating: Option<UserRating> = .None
+    /// The color scheme based on a unique gift that must be used for the chat's name, message
+    /// replies and link previews
+    @std.Json(omit_empty) pub unique_gift_colors: Option<UniqueGiftColors> = .None
+    /// For private chats, the personal channel of the user
+    @std.Json(omit_empty) pub personal_chat: Option<Chat> = .None
+    /// List of available reactions allowed in the chat.
+    @std.Json(omit_empty) pub available_reactions: Option<Vec<ReactionType>> = .None
+    /// Custom emoji identifier of the emoji chosen by the chat for the reply header and link
+    /// preview background
+    @std.Json(omit_empty) pub background_custom_emoji_id: Option<str> = .None
+    /// Identifier of the accent color for the chat's profile background.
+    @std.Json(omit_empty) pub profile_accent_color_id: Option<i64> = .None
+    /// Custom emoji identifier of the emoji chosen by the chat for its profile background
+    @std.Json(omit_empty) pub profile_background_custom_emoji_id: Option<str> = .None
+    /// Custom emoji identifier of the emoji status of the chat or the other party in a private chat
+    @std.Json(omit_empty) pub emoji_status_custom_emoji_id: Option<str> = .None
+    /// Expiration date of the emoji status of the chat or the other party in a private chat, in
+    /// Unix time, if any
+    @std.Json(omit_empty) pub emoji_status_expiration_date: Option<i64> = .None
+    /// Bio of the other party in a private chat
+    @std.Json(omit_empty) pub bio: Option<str> = .None
+    /// True, if privacy settings of the other party in the private chat allows to use
+    /// tg://user?id=<user_id> links only in chats with the user
+    @std.Json(omit_empty) pub has_private_forwards: Option<bool> = .None
+    /// True, if the privacy settings of the other party restrict sending voice and video note
+    /// messages in the private chat
+    @std.Json(omit_empty) pub has_restricted_voice_and_video_messages: Option<bool> = .None
+    /// The most recent pinned message (by sending date)
+    @std.Json(omit_empty) pub pinned_message: Option<Message> = .None
+    /// Information about types of gifts that are accepted by the chat or by the corresponding user
+    /// for private chats
+    pub accepted_gift_types: AcceptedGiftTypes = AcceptedGiftTypes {}
+    /// The time after which all messages sent to the chat will be automatically deleted; in seconds
+    @std.Json(omit_empty) pub message_auto_delete_time: Option<i64> = .None
+    /// True, if messages from the chat can't be forwarded to other chats
+    @std.Json(omit_empty) pub has_protected_content: Option<bool> = .None
+    /// The number of Telegram Stars a general user have to pay to send a message to the chat
+    @std.Json(omit_empty) pub paid_message_star_count: Option<i64> = .None
+    /// The Community to which the chat belongs
+    @std.Json(omit_empty) pub community: Option<Community> = .None
+    /// For private chats, the TON wallet card of the user, which is shown on their profile page
+    @std.Json(omit_empty) pub ton_wallet_card: Option<TonWalletCard> = .None
+    /// For private chats, supergroups and channels, the theme of the screen for sharing a link to
+    /// the user or the chat; omitted if the default theme is used
+    @std.Json(omit_empty) pub share_theme: Option<ChatShareTheme> = .None
+    /// Title, for supergroups, channels and group chats
+    @std.Json(omit_empty) pub title: Option<str> = .None
+    /// Description, for groups, supergroups and channel chats
+    @std.Json(omit_empty) pub description: Option<str> = .None
+    /// Primary invite link, for groups, supergroups and channel chats
+    @std.Json(omit_empty) pub invite_link: Option<str> = .None
+    /// Default chat member permissions, for groups and supergroups
+    @std.Json(omit_empty) pub permissions: Option<ChatPermissions> = .None
+    /// True, if non-administrators can only get the list of bots and administrators in the chat
+    @std.Json(omit_empty) pub has_hidden_members: Option<bool> = .None
+    /// True, if new chat members will have access to old messages; available only to chat
+    /// administrators
+    @std.Json(omit_empty) pub has_visible_history: Option<bool> = .None
+    /// True, if the bot can change the group sticker set
+    @std.Json(omit_empty) pub can_set_sticker_set: Option<bool> = .None
+    /// The bot that processes join request queries in the chat.
+    @std.Json(omit_empty) pub guard_bot: Option<User> = .None
+    /// True, if the supergroup chat is a forum (has topics enabled)
+    @std.Json(omit_empty) pub is_forum: Option<bool> = .None
+    /// True, if the chat is the direct messages chat of a channel
+    @std.Json(omit_empty) pub is_direct_messages: Option<bool> = .None
+    /// Information about the corresponding channel chat; for direct messages chats only
+    @std.Json(omit_empty) pub parent_chat: Option<Chat> = .None
+    /// True, if users need to join the supergroup before they can send messages
+    @std.Json(omit_empty) pub join_to_send_messages: Option<bool> = .None
+    /// True, if all users directly joining the supergroup without using an invite link need to be
+    /// approved by supergroup administrators
+    @std.Json(omit_empty) pub join_by_request: Option<bool> = .None
+    /// For supergroups, the minimum allowed delay between consecutive messages sent by each
+    /// unprivileged user; in seconds
+    @std.Json(omit_empty) pub slow_mode_delay: Option<i64> = .None
+    /// For supergroups, the minimum number of boosts that a non-administrator user needs to add in
+    /// order to ignore slow mode and chat permissions
+    @std.Json(omit_empty) pub unrestrict_boost_count: Option<i64> = .None
+    /// True, if aggressive anti-spam checks are enabled in the supergroup.
+    @std.Json(omit_empty) pub has_aggressive_anti_spam_enabled: Option<bool> = .None
+    /// For supergroups, name of the group sticker set
+    @std.Json(omit_empty) pub sticker_set_name: Option<str> = .None
+    /// For supergroups, the name of the group's custom emoji sticker set.
+    @std.Json(omit_empty) pub custom_emoji_sticker_set_name: Option<str> = .None
+    /// Unique identifier for the linked chat, i.e. the discussion group identifier for a channel
+    /// and vice versa; for supergroups and channel chats.
+    @std.Json(omit_empty) pub linked_chat_id: Option<i64> = .None
+    /// For supergroups, the location to which the supergroup is connected
+    @std.Json(omit_empty) pub location: Option<ChatLocation> = .None
+    /// True, if paid media messages can be sent or forwarded to the channel chat.
+    @std.Json(omit_empty) pub can_send_paid_media: Option<bool> = .None
+}
+
+/// This object represent a user's profile pictures.
+@derive(std.Json, Eq, Show)
+pub struct UserProfilePhotos {
+    /// Total number of profile pictures the target user has
+    pub total_count: i64 = 0
+    /// Requested profile pictures (in up to 4 sizes each)
+    pub photos: Vec<Vec<PhotoSize>> = Vec.new<Vec<PhotoSize>>()
+}
+
+/// This object represents the audios displayed on a user's profile.
+@derive(std.Json, Eq, Show)
+pub struct UserProfileAudios {
+    /// Total number of profile audios for the target user
+    pub total_count: i64 = 0
+    /// Requested profile audios
+    pub audios: Vec<Audio> = Vec.new<Audio>()
+}
+
+/// This object represents a chat photo.
+@derive(std.Json, Eq, Show)
+pub struct ChatPhoto {
+    /// File identifier of small (160x160) chat photo.
+    pub small_file_id: str = ""
+    /// Unique file identifier of small (160x160) chat photo, which is supposed to be the same over
+    /// time and for different bots.
+    pub small_file_unique_id: str = ""
+    /// File identifier of big (640x640) chat photo.
+    pub big_file_id: str = ""
+    /// Unique file identifier of big (640x640) chat photo, which is supposed to be the same over
+    /// time and for different bots.
+    pub big_file_unique_id: str = ""
+}
+
+/// Represents an invite link for a chat.
+@derive(std.Json, Eq, Show)
+pub struct ChatInviteLink {
+    /// The invite link.
+    pub invite_link: str = ""
+    /// Creator of the link
+    pub creator: User = User {}
+    /// True, if users joining the chat via the link need to be approved by chat administrators
+    pub creates_join_request: bool = false
+    /// True, if the link is primary
+    pub is_primary: bool = false
+    /// True, if the link is revoked
+    pub is_revoked: bool = false
+    /// Invite link name
+    @std.Json(omit_empty) pub name: Option<str> = .None
+    /// Point in time (Unix timestamp) when the link will expire or has been expired
+    @std.Json(omit_empty) pub expire_date: Option<i64> = .None
+    /// The maximum number of users that can be members of the chat simultaneously after joining the
+    /// chat via this invite link; 1-99999
+    @std.Json(omit_empty) pub member_limit: Option<i64> = .None
+    /// Number of pending join requests created using this link
+    @std.Json(omit_empty) pub pending_join_request_count: Option<i64> = .None
+    /// The number of seconds the subscription will be active for before the next payment
+    @std.Json(omit_empty) pub subscription_period: Option<i64> = .None
+    /// The amount of Telegram Stars a user must pay initially and after each subsequent
+    /// subscription period to be a member of the chat using the link
+    @std.Json(omit_empty) pub subscription_price: Option<i64> = .None
+}
+
+/// Represents the rights of an administrator in a chat.
+@derive(std.Json, Eq, Show, Copy)
+pub struct ChatAdministratorRights {
+    /// True, if the user's presence in the chat is hidden
+    pub is_anonymous: bool = false
+    /// True, if the administrator can access the chat event log, get boost list, see hidden
+    /// supergroup and channel members, report spam messages, ignore slow mode, and send messages to
+    /// the chat without paying Telegram Stars.
+    pub can_manage_chat: bool = false
+    /// True, if the administrator can delete messages of other users
+    pub can_delete_messages: bool = false
+    /// True, if the administrator can manage video chats
+    pub can_manage_video_chats: bool = false
+    /// True, if the administrator can restrict, ban or unban chat members, or access supergroup
+    /// statistics
+    pub can_restrict_members: bool = false
+    /// True, if the administrator can add new administrators with a subset of their own privileges
+    /// or demote administrators that they have promoted, directly or indirectly (promoted by
+    /// administrators that were appointed by the user)
+    pub can_promote_members: bool = false
+    /// True, if the user is allowed to change the chat title, photo and other settings
+    pub can_change_info: bool = false
+    /// True, if the user is allowed to invite new users to the chat
+    pub can_invite_users: bool = false
+    /// True, if the administrator can edit the tags of regular members; for groups and supergroups
+    /// only
+    @std.Json(omit_empty) pub can_manage_tags: Option<bool> = .None
+    /// True, if the administrator can post stories to the chat
+    pub can_post_stories: bool = false
+    /// True, if the administrator can edit stories posted by other users, post stories to the chat
+    /// page, pin chat stories, and access the chat's story archive
+    pub can_edit_stories: bool = false
+    /// True, if the administrator can delete stories posted by other users
+    pub can_delete_stories: bool = false
+    /// True, if the administrator can post messages in the channel, approve suggested posts, or
+    /// access channel statistics; for channels only
+    @std.Json(omit_empty) pub can_post_messages: Option<bool> = .None
+    /// True, if the administrator can edit messages of other users and can pin messages; for
+    /// channels only
+    @std.Json(omit_empty) pub can_edit_messages: Option<bool> = .None
+    /// True, if the user is allowed to pin messages; for groups and supergroups only
+    @std.Json(omit_empty) pub can_pin_messages: Option<bool> = .None
+    /// True, if the user is allowed to create, rename, close, and reopen forum topics; for
+    /// supergroups only
+    @std.Json(omit_empty) pub can_manage_topics: Option<bool> = .None
+    /// True, if the administrator can manage direct messages of the channel and decline suggested
+    /// posts; for channels only
+    @std.Json(omit_empty) pub can_manage_direct_messages: Option<bool> = .None
+    /// True, if the administrator can manage chat welcome messages or directly send them in the
+    /// case of bots
+    pub can_send_welcome_messages: bool = false
+}
+
+/// This object represents changes in the status of a chat member.
+@derive(std.Json, Eq, Show)
+pub struct ChatMemberUpdated {
+    /// Chat the user belongs to
+    pub chat: Chat = Chat {}
+    /// Performer of the action, which resulted in the change
+    pub from: User = User {}
+    /// Date the change was done in Unix time
+    pub date: i64 = 0
+    /// Previous information about the chat member
+    pub old_chat_member: ChatMember = ChatMember {}
+    /// New information about the chat member
+    pub new_chat_member: ChatMember = ChatMember {}
+    /// Chat invite link, which was used by the user to join the chat; for joining by invite link
+    /// events only
+    @std.Json(omit_empty) pub invite_link: Option<ChatInviteLink> = .None
+    /// True, if the user joined the chat after sending a direct join request without using an
+    /// invite link without using an invite link and being approved by an administrator
+    @std.Json(omit_empty) pub via_join_request: Option<bool> = .None
+    /// True, if the user joined the chat via a chat folder invite link
+    @std.Json(omit_empty) pub via_chat_folder_invite_link: Option<bool> = .None
+}
+
+/// This object contains information about one member of a chat.
+@derive(std.Json, Eq, Show)
+pub struct ChatMember {
+    /// The member's status in the chat
+    pub status: str = ""
+    /// Information about the user
+    pub user: User = User {}
+    /// True, if the user's presence in the chat is hidden
+    @std.Json(omit_empty) pub is_anonymous: Option<bool> = .None
+    /// Custom title for this user
+    @std.Json(omit_empty) pub custom_title: Option<str> = .None
+    /// True, if the bot is allowed to edit administrator privileges of that user
+    @std.Json(omit_empty) pub can_be_edited: Option<bool> = .None
+    /// True, if the administrator can access the chat event log, get boost list, see hidden
+    /// supergroup and channel members, report spam messages, ignore slow mode, and send messages to
+    /// the chat without paying Telegram Stars.
+    @std.Json(omit_empty) pub can_manage_chat: Option<bool> = .None
+    /// True, if the administrator can delete messages of other users
+    @std.Json(omit_empty) pub can_delete_messages: Option<bool> = .None
+    /// True, if the administrator can manage video chats
+    @std.Json(omit_empty) pub can_manage_video_chats: Option<bool> = .None
+    /// True, if the administrator can restrict, ban or unban chat members, or access supergroup
+    /// statistics
+    @std.Json(omit_empty) pub can_restrict_members: Option<bool> = .None
+    /// True, if the administrator can add new administrators with a subset of their own privileges
+    /// or demote administrators that they have promoted, directly or indirectly (promoted by
+    /// administrators that were appointed by the user)
+    @std.Json(omit_empty) pub can_promote_members: Option<bool> = .None
+    /// True, if the user is allowed to change the chat title, photo and other settings
+    @std.Json(omit_empty) pub can_change_info: Option<bool> = .None
+    /// True, if the user is allowed to invite new users to the chat
+    @std.Json(omit_empty) pub can_invite_users: Option<bool> = .None
+    /// True, if the administrator can edit the tags of regular members; for groups and supergroups
+    /// only
+    @std.Json(omit_empty) pub can_manage_tags: Option<bool> = .None
+    /// True, if the administrator can post stories to the chat
+    @std.Json(omit_empty) pub can_post_stories: Option<bool> = .None
+    /// True, if the administrator can edit stories posted by other users, post stories to the chat
+    /// page, pin chat stories, and access the chat's story archive
+    @std.Json(omit_empty) pub can_edit_stories: Option<bool> = .None
+    /// True, if the administrator can delete stories posted by other users
+    @std.Json(omit_empty) pub can_delete_stories: Option<bool> = .None
+    /// True, if the administrator can post messages in the channel, approve suggested posts, or
+    /// access channel statistics; for channels only
+    @std.Json(omit_empty) pub can_post_messages: Option<bool> = .None
+    /// True, if the administrator can edit messages of other users and can pin messages; for
+    /// channels only
+    @std.Json(omit_empty) pub can_edit_messages: Option<bool> = .None
+    /// True, if the user is allowed to pin messages; for groups and supergroups only
+    @std.Json(omit_empty) pub can_pin_messages: Option<bool> = .None
+    /// True, if the user is allowed to create, rename, close, and reopen forum topics; for
+    /// supergroups only
+    @std.Json(omit_empty) pub can_manage_topics: Option<bool> = .None
+    /// True, if the administrator can manage direct messages of the channel and decline suggested
+    /// posts; for channels only
+    @std.Json(omit_empty) pub can_manage_direct_messages: Option<bool> = .None
+    /// True, if the administrator can manage chat welcome messages or directly send them in the
+    /// case of bots
+    @std.Json(omit_empty) pub can_send_welcome_messages: Option<bool> = .None
+    /// Tag of the member
+    @std.Json(omit_empty) pub tag: Option<str> = .None
+    /// Date when the user's subscription will expire; Unix time
+    @std.Json(omit_empty) pub until_date: Option<i64> = .None
+    /// True, if the user is a member of the chat at the moment of the request
+    @std.Json(omit_empty) pub is_member: Option<bool> = .None
+    /// True, if the user is allowed to send text messages, rich messages, contacts, giveaways,
+    /// giveaway winners, invoices, locations and venues
+    @std.Json(omit_empty) pub can_send_messages: Option<bool> = .None
+    /// True, if the user is allowed to send audios
+    @std.Json(omit_empty) pub can_send_audios: Option<bool> = .None
+    /// True, if the user is allowed to send documents
+    @std.Json(omit_empty) pub can_send_documents: Option<bool> = .None
+    /// True, if the user is allowed to send photos
+    @std.Json(omit_empty) pub can_send_photos: Option<bool> = .None
+    /// True, if the user is allowed to send videos
+    @std.Json(omit_empty) pub can_send_videos: Option<bool> = .None
+    /// True, if the user is allowed to send video notes
+    @std.Json(omit_empty) pub can_send_video_notes: Option<bool> = .None
+    /// True, if the user is allowed to send voice notes
+    @std.Json(omit_empty) pub can_send_voice_notes: Option<bool> = .None
+    /// True, if the user is allowed to send polls and checklists
+    @std.Json(omit_empty) pub can_send_polls: Option<bool> = .None
+    /// True, if the user is allowed to send animations, games, stickers, widgets and use inline
+    /// bots
+    @std.Json(omit_empty) pub can_send_other_messages: Option<bool> = .None
+    /// True, if the user is allowed to add web page previews to their messages
+    @std.Json(omit_empty) pub can_add_web_page_previews: Option<bool> = .None
+    /// True, if the user is allowed to react to messages
+    @std.Json(omit_empty) pub can_react_to_messages: Option<bool> = .None
+    /// True, if the user is allowed to edit their own tag
+    @std.Json(omit_empty) pub can_edit_tag: Option<bool> = .None
+}
+
+/// Represents a join request sent to a chat.
+@derive(std.Json, Eq, Show)
+pub struct ChatJoinRequest {
+    /// Chat to which the request was sent
+    pub chat: Chat = Chat {}
+    /// User that sent the join request
+    pub from: User = User {}
+    /// Identifier of a private chat with the user who sent the join request.
+    pub user_chat_id: i64 = 0
+    /// Date the request was sent in Unix time
+    pub date: i64 = 0
+    /// Bio of the user
+    @std.Json(omit_empty) pub bio: Option<str> = .None
+    /// Chat invite link that was used by the user to send the join request
+    @std.Json(omit_empty) pub invite_link: Option<ChatInviteLink> = .None
+    /// Identifier of the join request query; for bots assigned to process join requests only.
+    @std.Json(omit_empty) pub query_id: Option<str> = .None
+}
+
+/// Describes actions that a non-administrator user is allowed to take in a chat.
+@derive(std.Json, Eq, Show, Copy)
+pub struct ChatPermissions {
+    /// True, if the user is allowed to send text messages, rich messages, contacts, giveaways,
+    /// giveaway winners, invoices, locations and venues
+    @std.Json(omit_empty) pub can_send_messages: Option<bool> = .None
+    /// True, if the user is allowed to send audios
+    @std.Json(omit_empty) pub can_send_audios: Option<bool> = .None
+    /// True, if the user is allowed to send documents
+    @std.Json(omit_empty) pub can_send_documents: Option<bool> = .None
+    /// True, if the user is allowed to send photos
+    @std.Json(omit_empty) pub can_send_photos: Option<bool> = .None
+    /// True, if the user is allowed to send videos
+    @std.Json(omit_empty) pub can_send_videos: Option<bool> = .None
+    /// True, if the user is allowed to send video notes
+    @std.Json(omit_empty) pub can_send_video_notes: Option<bool> = .None
+    /// True, if the user is allowed to send voice notes
+    @std.Json(omit_empty) pub can_send_voice_notes: Option<bool> = .None
+    /// True, if the user is allowed to send polls and checklists
+    @std.Json(omit_empty) pub can_send_polls: Option<bool> = .None
+    /// True, if the user is allowed to send animations, games, stickers, widgets and use inline
+    /// bots
+    @std.Json(omit_empty) pub can_send_other_messages: Option<bool> = .None
+    /// True, if the user is allowed to add web page previews to their messages
+    @std.Json(omit_empty) pub can_add_web_page_previews: Option<bool> = .None
+    /// True, if the user is allowed to react to messages.
+    @std.Json(omit_empty) pub can_react_to_messages: Option<bool> = .None
+    /// True, if the user is allowed to change the chat title, photo and other settings.
+    @std.Json(omit_empty) pub can_change_info: Option<bool> = .None
+    /// True, if the user is allowed to invite new users to the chat
+    @std.Json(omit_empty) pub can_invite_users: Option<bool> = .None
+    /// True, if the user is allowed to edit their own tag.
+    @std.Json(omit_empty) pub can_edit_tag: Option<bool> = .None
+    /// True, if the user is allowed to pin messages.
+    @std.Json(omit_empty) pub can_pin_messages: Option<bool> = .None
+    /// True, if the user is allowed to create forum topics.
+    @std.Json(omit_empty) pub can_manage_topics: Option<bool> = .None
+}
+
+/// Describes the birthdate of a user.
+@derive(std.Json, Eq, Show, Copy)
+pub struct Birthdate {
+    /// Day of the user's birth; 1-31
+    pub day: i64 = 0
+    /// Month of the user's birth; 1-12
+    pub month: i64 = 0
+    /// Year of the user's birth
+    @std.Json(omit_empty) pub year: Option<i64> = .None
+}
+
+/// Contains information about the start page settings of a Telegram Business account.
+@derive(std.Json, Eq, Show)
+pub struct BusinessIntro {
+    /// Title text of the business intro
+    @std.Json(omit_empty) pub title: Option<str> = .None
+    /// Message text of the business intro
+    @std.Json(omit_empty) pub message: Option<str> = .None
+    /// Sticker of the business intro
+    @std.Json(omit_empty) pub sticker: Option<Sticker> = .None
+}
+
+/// Contains information about the location of a Telegram Business account.
+@derive(std.Json, Eq, Show)
+pub struct BusinessLocation {
+    /// Address of the business
+    pub address: str = ""
+    /// Location of the business
+    @std.Json(omit_empty) pub location: Option<Location> = .None
+}
+
+/// Describes an interval of time during which a business is open.
+@derive(std.Json, Eq, Show, Copy)
+pub struct BusinessOpeningHoursInterval {
+    /// The minute's sequence number in a week, starting on Monday, marking the start of the time
+    /// interval during which the business is open; 0 - 7 * 24 * 60
+    pub opening_minute: i64 = 0
+    /// The minute's sequence number in a week, starting on Monday, marking the end of the time
+    /// interval during which the business is open; 0 - 8 * 24 * 60
+    pub closing_minute: i64 = 0
+}
+
+/// Describes the opening hours of a business.
+@derive(std.Json, Eq, Show)
+pub struct BusinessOpeningHours {
+    /// Unique name of the time zone for which the opening hours are defined
+    pub time_zone_name: str = ""
+    /// List of time intervals describing business opening hours
+    pub opening_hours: Vec<BusinessOpeningHoursInterval> = Vec.new<BusinessOpeningHoursInterval>()
+}
+
+/// Represents a location to which a chat is connected.
+@derive(std.Json, Eq, Show)
+pub struct ChatLocation {
+    /// The location to which the supergroup is connected.
+    pub location: Location = Location {}
+    /// Location address; 1-64 characters, as defined by the chat owner
+    pub address: str = ""
+}
+
+/// This object represents a forum topic.
+@derive(std.Json, Eq, Show)
+pub struct ForumTopic {
+    /// Unique identifier of the forum topic
+    pub message_thread_id: i64 = 0
+    /// Name of the topic
+    pub name: str = ""
+    /// True, if the name of the topic wasn't specified explicitly by its creator and likely needs
+    /// to be changed by the bot
+    @std.Json(omit_empty) pub is_name_implicit: Option<bool> = .None
+    /// Color of the topic icon in RGB format
+    pub icon_color: i64 = 0
+    /// Unique identifier of the custom emoji shown as the topic icon
+    @std.Json(omit_empty) pub icon_custom_emoji_id: Option<str> = .None
+}
+
+/// This object represents a bot command.
+@derive(std.Json, Eq, Show)
+pub struct BotCommand {
+    /// Text of the command; 1-32 characters.
+    pub command: str = ""
+    /// Description of the command; 1-256 characters
+    pub description: str = ""
+    /// True, if the command sends an ephemeral message, which can be seen only by the sender of the
+    /// message and the bot
+    @std.Json(omit_empty) pub is_ephemeral: Option<bool> = .None
+}
+
+/// This object describes the source of a chat boost.
+@derive(std.Json, Eq, Show)
+pub struct ChatBoostSource {
+    /// Source of the boost, always “premium”
+    pub source: str = ""
+    /// User that boosted the chat
+    @std.Json(omit_empty) pub user: Option<User> = .None
+    /// Identifier of a message in the chat with the giveaway; the message could have been deleted
+    /// already
+    @std.Json(omit_empty) pub giveaway_message_id: Option<i64> = .None
+    /// The number of Telegram Stars to be split between giveaway winners; for Telegram Star
+    /// giveaways only
+    @std.Json(omit_empty) pub prize_star_count: Option<i64> = .None
+    /// True, if the giveaway was completed, but there was no user to win the prize
+    @std.Json(omit_empty) pub is_unclaimed: Option<bool> = .None
+}
+
+/// This object contains information about a chat boost.
+@derive(std.Json, Eq, Show)
+pub struct ChatBoost {
+    /// Unique identifier of the boost
+    pub boost_id: str = ""
+    /// Point in time (Unix timestamp) when the chat was boosted
+    pub add_date: i64 = 0
+    /// Point in time (Unix timestamp) when the boost will automatically expire, unless the
+    /// booster's Telegram Premium subscription is prolonged
+    pub expiration_date: i64 = 0
+    /// Source of the added boost
+    pub source: ChatBoostSource = ChatBoostSource {}
+}
+
+/// This object represents a boost added to a chat or changed.
+@derive(std.Json, Eq, Show)
+pub struct ChatBoostUpdated {
+    /// Chat which was boosted
+    pub chat: Chat = Chat {}
+    /// Information about the chat boost
+    pub boost: ChatBoost = ChatBoost {}
+}
+
+/// This object represents a boost removed from a chat.
+@derive(std.Json, Eq, Show)
+pub struct ChatBoostRemoved {
+    /// Chat which was boosted
+    pub chat: Chat = Chat {}
+    /// Unique identifier of the boost
+    pub boost_id: str = ""
+    /// Point in time (Unix timestamp) when the boost was removed
+    pub remove_date: i64 = 0
+    /// Source of the removed boost
+    pub source: ChatBoostSource = ChatBoostSource {}
+}
+
+/// This object represents a list of boosts added to a chat by a user.
+@derive(std.Json, Eq, Show)
+pub struct UserChatBoosts {
+    /// The list of boosts added to the chat by the user
+    pub boosts: Vec<ChatBoost> = Vec.new<ChatBoost>()
+}
+
+/// Represents the rights of a business bot.
+@derive(std.Json, Eq, Show, Copy)
+pub struct BusinessBotRights {
+    /// True, if the bot can send and edit messages in the private chats that had incoming messages
+    /// in the last 24 hours
+    @std.Json(omit_empty) pub can_reply: Option<bool> = .None
+    /// True, if the bot can mark incoming private messages as read
+    @std.Json(omit_empty) pub can_read_messages: Option<bool> = .None
+    /// True, if the bot can delete messages sent by the bot
+    @std.Json(omit_empty) pub can_delete_sent_messages: Option<bool> = .None
+    /// True, if the bot can delete all private messages in managed chats
+    @std.Json(omit_empty) pub can_delete_all_messages: Option<bool> = .None
+    /// True, if the bot can edit the first and last name of the business account
+    @std.Json(omit_empty) pub can_edit_name: Option<bool> = .None
+    /// True, if the bot can edit the bio of the business account
+    @std.Json(omit_empty) pub can_edit_bio: Option<bool> = .None
+    /// True, if the bot can edit the profile photo of the business account
+    @std.Json(omit_empty) pub can_edit_profile_photo: Option<bool> = .None
+    /// True, if the bot can edit the username of the business account
+    @std.Json(omit_empty) pub can_edit_username: Option<bool> = .None
+    /// True, if the bot can change the privacy settings pertaining to gifts for the business
+    /// account
+    @std.Json(omit_empty) pub can_change_gift_settings: Option<bool> = .None
+    /// True, if the bot can view gifts and the amount of Telegram Stars owned by the business
+    /// account
+    @std.Json(omit_empty) pub can_view_gifts_and_stars: Option<bool> = .None
+    /// True, if the bot can convert regular gifts owned by the business account to Telegram Stars
+    @std.Json(omit_empty) pub can_convert_gifts_to_stars: Option<bool> = .None
+    /// True, if the bot can transfer and upgrade gifts owned by the business account
+    @std.Json(omit_empty) pub can_transfer_and_upgrade_gifts: Option<bool> = .None
+    /// True, if the bot can transfer Telegram Stars received by the business account to its own
+    /// account, or use them to upgrade and transfer gifts
+    @std.Json(omit_empty) pub can_transfer_stars: Option<bool> = .None
+    /// True, if the bot can post, edit and delete stories on behalf of the business account
+    @std.Json(omit_empty) pub can_manage_stories: Option<bool> = .None
+}
+
+/// Describes the connection of the bot with a business account.
+@derive(std.Json, Eq, Show)
+pub struct BusinessConnection {
+    /// Unique identifier of the business connection
+    pub id: str = ""
+    /// Business account user that created the business connection
+    pub user: User = User {}
+    /// Identifier of a private chat with the user who created the business connection.
+    pub user_chat_id: i64 = 0
+    /// Date the connection was established in Unix time
+    pub date: i64 = 0
+    /// Rights of the business bot
+    @std.Json(omit_empty) pub rights: Option<BusinessBotRights> = .None
+    /// True, if the connection is active
+    pub is_enabled: bool = false
+}
+
+/// This object is received when messages are deleted from a connected business account.
+@derive(std.Json, Eq, Show)
+pub struct BusinessMessagesDeleted {
+    /// Unique identifier of the business connection
+    pub business_connection_id: str = ""
+    /// Information about a chat in the business account.
+    pub chat: Chat = Chat {}
+    /// The list of identifiers of deleted messages in the chat of the business account
+    pub message_ids: Vec<i64> = Vec.new<i64>()
+}
+
+/// This object contains information about changes to a user payment subscription toward the current
+/// bot.
+@derive(std.Json, Eq, Show)
+pub struct BotSubscriptionUpdated {
+    /// User who subscribed for payments toward the bot
+    pub user: User = User {}
+    /// Bot-specified invoice payload
+    pub invoice_payload: str = ""
+    /// The new state of the subscription.
+    pub state: str = ""
+}
+
+/// Describes a service message about a chat or a bot being added to a community.
+@derive(std.Json, Eq, Show)
+pub struct CommunityChatAdded {
+    /// The new community to which the chat or the bot belongs
+    pub community: Community = Community {}
+}
+
+/// Describes a service message about a chat or a bot being removed from a community.
+@derive(std.Json, Eq, Show, Copy)
+pub struct CommunityChatRemoved {}
+
+/// Represents a community (a group of chats).
+@derive(std.Json, Eq, Show)
+pub struct Community {
+    /// Unique identifier for this community
+    pub id: i64 = 0
+    /// Name of the community
+    pub name: str = ""
+}
+
+/// This object describes an emoji.
+@derive(std.Json, Eq, Show)
+pub struct EmojiType {
+    /// Type of the emoji, always “emoji”
+    pub type: str = ""
+    /// The emoji
+    @std.Json(omit_empty) pub emoji: Option<str> = .None
+    /// Identifier of the custom emoji.
+    @std.Json(omit_empty) pub custom_emoji_id: Option<str> = .None
+}
+
+/// This object describes the theme of the screen for sharing a link to a user or a chat.
+@derive(std.Json, Eq, Show)
+pub struct ChatShareTheme {
+    /// Type of the theme, always “emoji”
+    pub type: str = ""
+    /// The emoji; 0-6 regular or custom emoji
+    @std.Json(omit_empty) pub emojis: Option<Vec<EmojiType>> = .None
+    /// Identifier of the backdrop used as the background; omitted if the default background is
+    /// used.
+    @std.Json(omit_empty) pub background_backdrop_id: Option<i64> = .None
+    /// The gift
+    @std.Json(omit_empty) pub gift: Option<UniqueGift> = .None
+}
+
+/// This object contains a list of backdrops, which can be used as the background of a theme of the
+/// screen for sharing a link to a user or a chat.
+@derive(std.Json, Eq, Show)
+pub struct ChatShareThemeBackdrops {
+    /// The list of backdrops
+    pub backdrops: Vec<ChatShareThemeBackdrop> = Vec.new<ChatShareThemeBackdrop>()
+}
+
+/// This object describes a backdrop, which can be used as the background of a theme of the screen
+/// for sharing a link to a user or a chat.
+@derive(std.Json, Eq, Show)
+pub struct ChatShareThemeBackdrop {
+    /// Unique identifier of the backdrop
+    pub id: i64 = 0
+    /// Name of the backdrop
+    pub name: str = ""
+    /// Colors of the backdrop
+    pub colors: UniqueGiftBackdropColors = UniqueGiftBackdropColors {}
+}

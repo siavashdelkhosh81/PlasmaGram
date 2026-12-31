@@ -1,0 +1,84 @@
+namespace plasmagram
+
+priv const FILE_ANSWER: str = r#"{"ok":true,"result":{"file_id":"id","file_unique_id":"u","file_path":"photos/a b.jpg"}}"#
+
+test "download asks for the path and gets the file" {
+    provide { std.sys.MemFs, std.sys.Random.Fixed, http.Client.Stub(.empty()), Telegram.Live(TelegramOptions { token: "12:secret" }) } {
+        http.ClientStubCtrl.on_post("/bot12:secret/getFile", 200, FILE_ANSWER)
+        http.ClientStubCtrl.set_default_reply(.Some(.Ok { status: 200, body: b"\xff\x00jpg" }))
+        assert Telegram.download("id")? == b"\xff\x00jpg"
+        let requests = http.ClientStubCtrl.requests()
+        assert requests.len() == 2
+        assert requests[1].url == "https://api.telegram.org/file/bot12:secret/photos/a%20b.jpg"
+        assert requests[1].max_response_bytes == 20 * 1024 * 1024
+    }
+}
+
+test "files of the test environment have an address of their own" {
+    let options = TelegramOptions { token: "12:secret", root: "http://localhost:8081/", test_environment: true }
+    assert file_url(options, "12:secret", "a/b.txt") == "http://localhost:8081/file/bot12:secret/test/a/b.txt"
+    // Nothing in a path can start a query.
+    assert file_url(options, "12:secret", "a?b#c").ends_with("/a%3Fb%23c")
+}
+
+test "a file that is gone fails with Telegram's reason" {
+    let gone = r#"{"ok":false,"error_code":404,"description":"Not Found"}"#
+    let failure = fetch_failure(404, gone)?
+    assert failure == .Refused(Refused { method: "download", code: 404, description: "Not Found" })
+}
+
+test "an answer that is not a file never shows the token" {
+    for (status, body) in [(302u16, ""), (502u16, "<html>"), (404u16, r#"{"ok":true,"result":1}"#)] {
+        let failure = fetch_failure(status, body)?
+        assert failure is .Unreachable(_)
+        assert "$failure".contains("$status")
+        assert !"$failure".contains("secret")
+    }
+}
+
+test "a file that is too large fails and says so" {
+    provide { http.Client.Stub(site_with(200, "12345")) } {
+        let small = TelegramOptions { token: "12:secret", max_download_bytes: 4 }
+        let .Err(failure) = try { fetch_file(small, "12:secret", "a.txt")? } else { return assert false }
+        assert "$failure".contains("larger than max_download_bytes, which is 4")
+        let enough = TelegramOptions { token: "12:secret", max_download_bytes: 5 }
+        assert fetch_file(enough, "12:secret", "a.txt")? == b"12345"
+    }
+}
+
+test "a path on the server's own disk is not fetched" {
+    provide { http.Client.Stub(.empty()) } {
+        let result = try { fetch_file(TelegramOptions { token: "12:secret" }, "12:secret", "/var/lib/a.jpg")? }
+        let .Err(failure) = result else { return assert false }
+        assert "$failure".contains("its own disk")
+        assert http.ClientStubCtrl.request_count() == 0
+    }
+}
+
+test "download works with the fake Telegram" {
+    provide { std.tasks.Tasks.Deterministic, Telegram.Fake } {
+        Script.add("getFile", .Answer(r#"{"file_id":"id","file_unique_id":"u","file_path":"a.txt"}"#))
+        Script.add("download", .Answer("content"))
+        assert Telegram.download("id")? == b"content"
+        assert Script.calls()[1] == SentCall { method: "download", payload: .Text("a.txt") }
+    }
+}
+
+test "a file without a path cannot be downloaded" {
+    provide { std.tasks.Tasks.Deterministic, Telegram.Fake } {
+        Script.add("getFile", .Answer(r#"{"file_id":"id","file_unique_id":"u"}"#))
+        assert (try Telegram.download("id")) is .Err(.Unreachable(_))
+        assert Script.calls().len() == 1
+    }
+}
+
+/// What fetching a file fails with when the server gives this answer.
+priv fn fetch_failure(status: u16, body: str) -> CallFailed fails { Missing } {
+    provide { http.Client.Stub(site_with(status, body)) } {
+        let result = try { fetch_file(TelegramOptions { token: "12:secret" }, "12:secret", "a.jpg")? }
+        match result {
+            .Ok(_) => fail Missing {},
+            .Err(failure) => failure,
+        }
+    }
+}

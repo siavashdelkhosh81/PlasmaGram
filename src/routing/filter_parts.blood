@@ -1,0 +1,123 @@
+namespace plasmagram
+
+// Which parts a filter can have. They are Telegram's names, as they appear in its JSON.
+
+/// The kinds a shortcut stands for. Empty when the word is not a shortcut.
+priv fn kind_shortcut(word: str) -> Vec<str> {
+    match word {
+        "" | "msg" => words("message channel_post"),
+        "edit" => words("edited_message edited_channel_post"),
+        _ => [],
+    }
+}
+
+/// The fields a shortcut stands for. Empty when the word is not a shortcut.
+priv fn field_shortcut(word: str) -> Vec<str> {
+    match word {
+        "" => words("entities caption_entities"),
+        "media" => words("photo live_photo video"),
+        "file" => words("photo live_photo animation audio document video video_note voice sticker"),
+        _ => [],
+    }
+}
+
+priv fn is_kind(kind: str) -> bool {
+    words(
+        "message edited_message channel_post edited_channel_post business_connection
+        business_message edited_business_message deleted_business_messages guest_message
+        stopped_message_generation inline_query chosen_inline_result callback_query widget_query
+        shared_widget_query shipping_query pre_checkout_query poll poll_answer my_chat_member
+        chat_member managed_bot chat_join_request message_reaction message_reaction_count
+        chat_boost removed_chat_boost purchased_paid_media subscription",
+    ).contains(kind)
+}
+
+priv fn field_names(kind: str) -> Vec<str> {
+    match kind {
+        "message" | "edited_message" | "business_message" | "edited_business_message"
+        | "guest_message" => with_common_fields(
+            "direct_messages_topic chat_owner_left chat_owner_changed new_chat_members
+            community_chat_joined left_chat_member group_chat_created supergroup_chat_created
+            migrate_to_chat_id migrate_from_chat_id successful_payment refunded_payment
+            users_shared chat_shared connected_website managed_bot_created write_access_allowed
+            passport_data boost_added forum_topic_created forum_topic_edited forum_topic_closed
+            forum_topic_reopened general_forum_topic_hidden general_forum_topic_unhidden checklist
+            checklist_tasks_done checklist_tasks_added community_chat_added community_chat_removed
+            poll_option_added poll_option_deleted suggested_post_info suggested_post_approved
+            suggested_post_approval_failed suggested_post_declined suggested_post_paid
+            suggested_post_refunded sender_boost_count",
+        ),
+        "channel_post" | "edited_channel_post" => with_common_fields(
+            "channel_chat_created direct_message_price_changed is_paid_post",
+        ),
+        "business_connection" => words("can_reply is_enabled"),
+        "callback_query" => words("data game_short_name"),
+        "widget_query" => words("type widget_id"),
+        "shared_widget_query" => words("type"),
+        "subscription" => words("state"),
+        "my_chat_member" | "chat_member" => words("from"),
+        "message_reaction" => words("old_reaction new_reaction"),
+        "message_reaction_count" => words("reactions"),
+        _ => [],
+    }
+}
+
+/// The fields that messages and channel posts both have.
+priv fn with_common_fields(others: str) -> Vec<str> {
+    let fields = words(
+        "forward_origin is_topic_message is_automatic_forward guest_query_id
+        business_connection_id text rich_message animation audio document live_photo paid_media
+        photo sticker story video video_note voice widget contact dice game poll venue location
+        entities caption_entities caption link_preview_options effect_id paid_star_count
+        has_media_spoiler new_chat_title new_chat_photo delete_chat_photo
+        message_auto_delete_timer_changed pinned_message invoice proximity_alert_triggered
+        chat_background_set giveaway_created giveaway giveaway_winners giveaway_completed
+        ton_wallet_transfer gift gift_upgrade_sent unique_gift paid_message_price_changed
+        paid_messages_waived video_chat_scheduled video_chat_started video_chat_ended
+        video_chat_participants_invited web_app_data",
+    )
+    fields.append_move(words(others))
+    fields
+}
+
+priv fn detail_names(kind: str, field: str) -> Vec<str> {
+    match field {
+        "entities" | "caption_entities" => words(
+            "mention hashtag cashtag bot_command url email phone_number bank_card_number
+            ton_address bold italic underline strikethrough spoiler blockquote
+            expandable_blockquote code pre text_link text_mention custom_emoji date_time",
+        ),
+        "new_chat_members" | "left_chat_member" | "from" => words(
+            "me is_bot is_premium added_to_attachment_menu",
+        ),
+        "forward_origin" => words("user hidden_user chat channel"),
+        "sticker" => words("is_video is_animated premium_animation"),
+        "old_reaction" | "new_reaction" | "reactions" => words("emoji custom_emoji paid"),
+        "gift" | "gift_upgrade_sent" => words("can_be_upgraded is_upgrade_separate is_private"),
+        "unique_gift" => words("transfer_star_count text is_private"),
+        "widget" => words("id public_data chat_data"),
+        "link_preview_options" => words("url prefer_small_media prefer_large_media show_above_text"),
+        "giveaway" => words("only_new_members has_public_winners"),
+        "giveaway_winners" => words("only_new_members was_refunded"),
+        "chat_owner_left" => words("new_owner"),
+        "forum_topic_created" => words("is_name_implicit"),
+        "forum_topic_edited" => words("name icon_custom_emoji_id"),
+        "checklist" => words("others_can_add_tasks others_can_mark_tasks_as_done"),
+        "type" if kind == "widget_query" || kind == "shared_widget_query" => words(
+            "data sign_data sent_transaction",
+        ),
+        "state" => words("canceled active failed"),
+        _ => [],
+    }
+}
+
+/// The words of a list that may span lines.
+priv fn words(list: str) -> Vec<str> {
+    let found: Vec<str> = []
+    for line in list.lines() {
+        for word in line.split(" ") {
+            if !word.is_empty() { found.push(word.clone()) }
+        }
+    }
+    found
+}

@@ -1,0 +1,154 @@
+namespace plasmagram
+
+test "remember_lazily lets the event through" {
+    let seen: Vec<Event> = []
+    provide { Shelf.Recorder("", "") } {
+        let _ = Flow.run(chat_event("private")) { mut flow =>
+            flow.remember_lazily<i64>(MemoryOptions {}) { mut flow, _ =>
+                flow.handle { mut flow => seen.push(flow.event.clone()) }
+            }?
+        }?
+    }
+    assert seen == [chat_event("private")]
+}
+
+test "remember_lazily has no value to read without a key" {
+    provide { Shelf.Recorder("", "") } {
+        let result = try {
+            Flow.run(event_of(Update {})) { mut flow =>
+                flow.remember_lazily<i64>(MemoryOptions {}) { _, mut memory => let _ = memory.get()? }?
+            }?
+        }
+        assert result is .Err(MemoryFailed.NoKey)
+
+        let result = try {
+            Flow.run(chat_event("private")) { mut flow =>
+                let options = MemoryOptions<i64> { key: .Custom(.None) }
+                flow.remember_lazily<i64>(move options) { _, mut memory => let _ = memory.get()? }?
+            }?
+        }
+        assert result is .Err(MemoryFailed.NoKey)
+    }
+}
+
+test "remember_lazily has no value to set without a key" {
+    provide { Shelf.Recorder("", "") } {
+        let result = try {
+            Flow.run(event_of(Update {})) { mut flow =>
+                let options = MemoryOptions<i64> { key: .Custom(.None) }
+                flow.remember_lazily<i64>(move options) { _, mut memory => memory.set(0)? }?
+            }?
+        }
+        assert result is .Err(MemoryFailed.NoKey)
+    }
+}
+
+test "remember_lazily writes nothing after a failure" {
+    provide { Shelf.Recorder("7", "0") } {
+        let result = try {
+            let _ = Flow.run(chat_event("private")) { mut flow =>
+                flow.remember_lazily<i64>(MemoryOptions {}) { _, mut memory =>
+                    let old = memory.get()? ?? 0
+                    memory.set(old + 1)?
+                    fail MemoryFailed.Shelf(ShelfFailed { reason: "the handler failed" })
+                }?
+            }?
+        }
+        assert result.is_err()
+        assert ShelfLog.steps() == ["read 7"]
+    }
+}
+
+test "remember_lazily keeps a number" {
+    provide { Shelf.Recorder("7", "0") } {
+        for _ in 0..2 {
+            let _ = Flow.run(chat_event("private")) { mut flow =>
+                flow.remember_lazily<i64>(MemoryOptions {}) { _, mut memory =>
+                    if memory.get()? == .Some(0) { memory.set(1)? } else { memory.clear()? }
+                }?
+            }?
+        }
+        assert ShelfLog.steps() == ["read 7", "write 7 1", "read 7", "erase 7"]
+    }
+}
+
+test "remember_lazily keeps a struct" {
+    provide { Shelf.Recorder("", "") } {
+        for _ in 0..5 {
+            let _ = Flow.run(chat_event("private")) { mut flow =>
+                let options = MemoryOptions<Counts> { initial: .Some(Counts {}) }
+                flow.remember_lazily(move options) { _, mut memory =>
+                    let is_full = (memory.get()? ?? Counts {}).baz.is_some()
+                    if is_full { memory.clear()? } else { memory.edit(add_count)? }
+                }?
+            }?
+        }
+        assert ShelfLog.steps() == [
+            "read 7",
+            r#"write 7 {"foo":0}"#,
+            "read 7",
+            r#"write 7 {"foo":1,"bar":0}"#,
+            "read 7",
+            r#"write 7 {"foo":1,"bar":1,"baz":0}"#,
+            "read 7",
+            "erase 7",
+            "read 7",
+            r#"write 7 {"foo":0}"#,
+        ]
+    }
+}
+
+test "a value that was set is not read again" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Shelf.Recorder("7", "0") } {
+        provide { Shelf.SlowToRead(100) } {
+            let _ = Flow.run(chat_event("private")) { mut flow =>
+                flow.remember_lazily<i64>(MemoryOptions { initial: .Some(0) }) { _, mut memory =>
+                    memory.set(0)?
+                    assert memory.get()? == .Some(0)
+                }?
+            }?
+        }
+        assert ShelfLog.steps() == ["write 7 0"]
+    }
+}
+
+test "an unused value is neither read nor written" {
+    provide { Shelf.Recorder("7", "0") } {
+        let _ = Flow.run(chat_event("private")) { mut flow =>
+            flow.remember_lazily<i64>(MemoryOptions { initial: .Some(0) }) { _, _ => () }?
+        }?
+        assert ShelfLog.steps() == []
+    }
+}
+
+test "a value that takes time to make is written" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Shelf.Recorder("7", "0") } {
+        provide { Shelf.SlowToRead(100) } {
+            let _ = Flow.run(chat_event("private")) { mut flow =>
+                flow.remember_lazily<i64>(MemoryOptions { initial: .Some(0) }) { _, mut memory =>
+                    memory.set(slow_answer())?
+                }?
+            }?
+        }
+        assert ShelfLog.steps() == ["write 7 42"]
+    }
+}
+
+priv fn slow_answer() -> i64 needs { std.tasks.Tasks } {
+    std.tasks.sleep(std.time.millis(50)) ?? ()
+    42
+}
+
+test "a slow read is done before the value is written back" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Shelf.Recorder("7", "0") } {
+        provide { Shelf.SlowToRead(100) } {
+            let _ = Flow.run(chat_event("private")) { mut flow =>
+                flow.remember_lazily<i64>(MemoryOptions { initial: .Some(0) }) { _, mut memory =>
+                    let _ = memory.get()?
+                }?
+            }?
+        }
+        assert ShelfLog.steps() == ["read 7", "write 7 0"]
+        assert std.sys.Clock.now() == 100_000_000
+    }
+}

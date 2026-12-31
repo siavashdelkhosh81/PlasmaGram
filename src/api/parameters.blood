@@ -1,0 +1,203 @@
+namespace plasmagram
+
+// What the typed methods use to turn their parameters into a payload and the answer into a value.
+
+/// The buttons or instructions that can come with a message you send.
+pub enum ReplyMarkup {
+    /// Buttons under the message.
+    Inline(InlineKeyboardMarkup)
+    /// A keyboard in place of the phone's own.
+    Keyboard(ReplyKeyboardMarkup)
+    /// Takes such a keyboard away.
+    Remove(ReplyKeyboardRemove)
+    /// Asks the reader to reply.
+    ForceReply(ForceReply)
+}
+
+fn Payload.from_markup(markup: ReplyMarkup) -> Payload {
+    match markup {
+        .Inline(inner) => Payload.of(inner),
+        .Keyboard(inner) => Payload.of(inner),
+        .Remove(inner) => Payload.of(inner),
+        .ForceReply(inner) => Payload.of(inner),
+    }
+}
+
+fn Payload.from_media_file(media: MediaFile) -> Payload {
+    match media {
+        .Stored(place) => .Text(place.clone()),
+        .New(file) => .File(file.clone()),
+    }
+}
+
+fn Payload.from_media_group(items: Vec<MediaItem>) -> Payload {
+    let list: Vec<Payload> = []
+    for item in items { list.push(Payload.from_media_item(item)) }
+    .List(move list)
+}
+
+fn Payload.from_media_item(item: MediaItem) -> Payload {
+    let fields: Vec<(str, Payload)> = [
+        ("type", .Text(item.type.clone())),
+        ("media", Payload.from_media_file(item.media)),
+    ]
+    if item.photo is .Some(media) { fields.push(("photo", Payload.from_media_file(media))) }
+    if item.thumbnail is .Some(file) { fields.push(("thumbnail", .File(file.clone()))) }
+    if item.cover is .Some(media) { fields.push(("cover", Payload.from_media_file(media))) }
+    add_field(mut fields, "start_timestamp", item.start_timestamp)
+    add_field(mut fields, "caption", item.caption)
+    add_field(mut fields, "parse_mode", item.parse_mode)
+    add_field(mut fields, "caption_entities", item.caption_entities)
+    add_field(mut fields, "show_caption_above_media", item.show_caption_above_media)
+    add_field(mut fields, "width", item.width)
+    add_field(mut fields, "height", item.height)
+    add_field(mut fields, "duration", item.duration)
+    add_field(mut fields, "performer", item.performer)
+    add_field(mut fields, "title", item.title)
+    add_field(mut fields, "supports_streaming", item.supports_streaming)
+    add_field(mut fields, "has_spoiler", item.has_spoiler)
+    add_field(mut fields, "disable_content_type_detection", item.disable_content_type_detection)
+    .Object(move fields)
+}
+
+// The types below can hold files deep inside. Their JSON is right but for the `.New` files, which
+// are put in afterwards.
+
+priv fn Payload.with_file(move payload: Payload, name: str, media: MediaFile) -> Payload {
+    let .New(file) = media else { return payload }
+    let .Object(fields) = payload else { return payload }
+    let filled: Vec<(str, Payload)> = []
+    for (key, value) in fields {
+        filled.push((key.clone(), if key == name { .File(file.clone()) } else { value.clone() }))
+    }
+    .Object(move filled)
+}
+
+priv fn Payload.with_optional_file(move payload: Payload, name: str, media: Option<MediaFile>) -> Payload {
+    if media is .Some(media) { payload.with_file(name, media) } else { payload }
+}
+
+fn Payload.of_each<T>(items: Vec<T>, convert: (T) -> Payload) -> Payload {
+    let list: Vec<Payload> = []
+    for item in items { list.push(convert(item)) }
+    .List(move list)
+}
+
+fn Payload.from_sticker(sticker: InputSticker) -> Payload {
+    Payload.of(sticker).with_file("sticker", sticker.sticker)
+}
+
+fn Payload.from_profile_photo(photo: InputProfilePhoto) -> Payload {
+    match photo {
+        .Static(inner) => Payload.of(inner).with_file("photo", inner.photo),
+        .Animated(inner) => Payload.of(inner).with_file("animation", inner.animation),
+    }
+}
+
+fn Payload.from_story_content(content: InputStoryContent) -> Payload {
+    match content {
+        .Photo(inner) => Payload.of(inner).with_file("photo", inner.photo),
+        .Video(inner) => Payload.of(inner).with_file("video", inner.video),
+    }
+}
+
+fn Payload.from_paid_media(media: InputPaidMedia) -> Payload {
+    match media {
+        .LivePhoto(inner) => Payload.of(inner).with_file("media", inner.media).with_file("photo", inner.photo),
+        .Photo(inner) => Payload.of(inner).with_file("media", inner.media),
+        .Video(inner) => Payload.of(inner)
+            .with_file("media", inner.media)
+            .with_optional_file("thumbnail", inner.thumbnail)
+            .with_optional_file("cover", inner.cover),
+    }
+}
+
+fn Payload.from_poll_media(media: InputPollMedia) -> Payload {
+    match media {
+        .Animation(inner) => from_animation(inner),
+        .Audio(inner) => Payload.of(inner)
+            .with_file("media", inner.media)
+            .with_optional_file("thumbnail", inner.thumbnail),
+        .Document(inner) => Payload.of(inner)
+            .with_file("media", inner.media)
+            .with_optional_file("thumbnail", inner.thumbnail),
+        .LivePhoto(inner) => from_live_photo(inner),
+        .Location(inner) => Payload.of(inner),
+        .Photo(inner) => from_photo(inner),
+        .Venue(inner) => Payload.of(inner),
+        .Video(inner) => from_video(inner),
+    }
+}
+
+fn Payload.from_poll_option(option: InputPollOption) -> Payload {
+    let .Some(media) = option.media else { return Payload.of(option) }
+    let fields: Vec<(str, Payload)> = [("text", .Text(option.text.clone()))]
+    add_field(mut fields, "text_parse_mode", option.text_parse_mode)
+    add_field(mut fields, "text_entities", option.text_entities)
+    fields.push(("media", from_option_media(media)))
+    .Object(move fields)
+}
+
+priv fn from_option_media(media: InputPollOptionMedia) -> Payload {
+    match media {
+        .Animation(inner) => from_animation(inner),
+        .Link(inner) => Payload.of(inner),
+        .LivePhoto(inner) => from_live_photo(inner),
+        .Location(inner) => Payload.of(inner),
+        .Photo(inner) => from_photo(inner),
+        .Sticker(inner) => Payload.of(inner).with_file("media", inner.media),
+        .Venue(inner) => Payload.of(inner),
+        .Video(inner) => from_video(inner),
+    }
+}
+
+priv fn from_photo(photo: InputMediaPhoto) -> Payload { Payload.of(photo).with_file("media", photo.media) }
+
+priv fn from_live_photo(photo: InputMediaLivePhoto) -> Payload {
+    Payload.of(photo).with_file("media", photo.media).with_file("photo", photo.photo)
+}
+
+priv fn from_animation(animation: InputMediaAnimation) -> Payload {
+    Payload.of(animation)
+        .with_file("media", animation.media)
+        .with_optional_file("thumbnail", animation.thumbnail)
+}
+
+priv fn from_video(video: InputMediaVideo) -> Payload {
+    Payload.of(video)
+        .with_file("media", video.media)
+        .with_optional_file("thumbnail", video.thumbnail)
+        .with_optional_file("cover", video.cover)
+}
+
+priv fn add_field<T: std.Json>(mut fields: Vec<(str, Payload)>, name: str, value: Option<T>) {
+    if value is .Some(inner) { fields.push((name.clone(), Payload.of(inner))) }
+}
+
+/// Where an ephemeral message goes: to whoever made this callback query, unless `parameters` say
+/// otherwise.
+fn ephemeral_payload(callback_query_id: str, parameters: Option<EphemeralMessageParameters>) -> Payload {
+    let merged = EphemeralMessageParameters { callback_query_id: .Some(callback_query_id.clone()) }
+    if parameters is .Some(given) {
+        if given.callback_query_id is .Some(id) { merged.callback_query_id = .Some(id.clone()) }
+        merged.receiver_user_id = given.receiver_user_id
+        merged.replace_callback_query_message = given.replace_callback_query_message
+    }
+    Payload.of(merged)
+}
+
+/// Calls a method and reads its result.
+fn call_for<T: std.Json>(method: str, move fields: Vec<(str, Payload)>) -> T needs { Telegram } fails {
+    CallFailed,
+} {
+    let payload = if fields.len() == 0 { Payload.Null } else { Payload.Object(move fields) }
+    let result = Telegram.call(method, payload)?
+    try {
+        std.json.decode<T>(result)?
+    } catch {
+        std.json.Bad { expected, .. } => fail CallFailed.Unreachable(Unreachable {
+            method: method.clone(),
+            reason: " (the result did not have the expected $expected)",
+        }),
+    }
+}

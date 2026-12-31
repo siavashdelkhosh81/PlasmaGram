@@ -1,0 +1,200 @@
+namespace plasmagram
+
+/// The content of a media item.
+@derive(Eq, Show)
+pub enum MediaFile {
+    /// A file id or a URL, which Telegram already has access to.
+    Stored(str)
+    /// A file to upload with the request.
+    New(Upload)
+}
+
+/// JSON has room for `.Stored` only. The calls that take uploads put a `.New` file in by themselves.
+/// Where a call cannot, as inside a rich message, Telegram gets a name that it will refuse.
+impl std.Json for MediaFile {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .Stored(place) => place.to_json(mut out, mut at),
+            .New(_) => "attach://uploads-do-not-work-here".to_json(mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } {
+        MediaFile.from_json_at(bytes, mut at, 0)?
+    }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let place = std.json.Value.from_json_at(bytes, mut at, depth)?.as_str()
+        .Stored(place ?? fail std.json.Bad { at, expected: "a string", found: .Missing })
+    }
+    fn absent() -> Self fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, expected: "a file", found: .Missing }
+    }
+}
+
+/// One photo, video or other medium, for an album or for replacing the media of a message.
+/// `type` says which it is. Settings that do not apply to that type stay `.None`.
+@derive(Eq, Show)
+pub struct MediaItem {
+    pub type: str
+    pub media: MediaFile
+    /// The still photo of a live photo.
+    pub photo: Option<MediaFile> = .None
+    pub thumbnail: Option<Upload> = .None
+    pub cover: Option<MediaFile> = .None
+    pub start_timestamp: Option<i64> = .None
+    pub caption: Option<str> = .None
+    pub parse_mode: Option<str> = .None
+    pub caption_entities: Option<Vec<MessageEntity>> = .None
+    pub show_caption_above_media: Option<bool> = .None
+    pub width: Option<i64> = .None
+    pub height: Option<i64> = .None
+    pub duration: Option<i64> = .None
+    pub performer: Option<str> = .None
+    pub title: Option<str> = .None
+    pub supports_streaming: Option<bool> = .None
+    pub has_spoiler: Option<bool> = .None
+    pub disable_content_type_detection: Option<bool> = .None
+}
+
+/// Optional settings, one struct for each kind of item.
+pub struct MediaItem.PhotoOptions {
+    pub caption: Option<str> = .None
+    pub parse_mode: Option<str> = .None
+    pub caption_entities: Option<Vec<MessageEntity>> = .None
+    pub show_caption_above_media: Option<bool> = .None
+    pub has_spoiler: Option<bool> = .None
+}
+
+pub struct MediaItem.VideoOptions {
+    pub thumbnail: Option<Upload> = .None
+    pub cover: Option<MediaFile> = .None
+    pub start_timestamp: Option<i64> = .None
+    pub caption: Option<str> = .None
+    pub parse_mode: Option<str> = .None
+    pub caption_entities: Option<Vec<MessageEntity>> = .None
+    pub show_caption_above_media: Option<bool> = .None
+    pub width: Option<i64> = .None
+    pub height: Option<i64> = .None
+    pub duration: Option<i64> = .None
+    pub supports_streaming: Option<bool> = .None
+    pub has_spoiler: Option<bool> = .None
+}
+
+pub struct MediaItem.AnimationOptions {
+    pub thumbnail: Option<Upload> = .None
+    pub caption: Option<str> = .None
+    pub parse_mode: Option<str> = .None
+    pub caption_entities: Option<Vec<MessageEntity>> = .None
+    pub show_caption_above_media: Option<bool> = .None
+    pub width: Option<i64> = .None
+    pub height: Option<i64> = .None
+    pub duration: Option<i64> = .None
+    pub has_spoiler: Option<bool> = .None
+}
+
+pub struct MediaItem.AudioOptions {
+    pub thumbnail: Option<Upload> = .None
+    pub caption: Option<str> = .None
+    pub parse_mode: Option<str> = .None
+    pub caption_entities: Option<Vec<MessageEntity>> = .None
+    pub duration: Option<i64> = .None
+    pub performer: Option<str> = .None
+    pub title: Option<str> = .None
+}
+
+pub struct MediaItem.DocumentOptions {
+    pub thumbnail: Option<Upload> = .None
+    pub caption: Option<str> = .None
+    pub parse_mode: Option<str> = .None
+    pub caption_entities: Option<Vec<MessageEntity>> = .None
+    pub disable_content_type_detection: Option<bool> = .None
+}
+
+/// A live photo item: a short video and its still photo.
+pub fn MediaItem.live_photo(
+    move video: MediaFile,
+    move photo: MediaFile,
+    move options: MediaItem.PhotoOptions,
+) -> MediaItem {
+    let item = MediaItem.photo(move video, move options)
+    item.type = "live_photo"
+    item.photo = .Some(move photo)
+    item
+}
+
+/// A photo item.
+pub fn MediaItem.photo(move media: MediaFile, move options: MediaItem.PhotoOptions) -> MediaItem {
+    MediaItem {
+        type: "photo",
+        media: move media,
+        caption: move options.caption,
+        parse_mode: move options.parse_mode,
+        caption_entities: move options.caption_entities,
+        show_caption_above_media: move options.show_caption_above_media,
+        has_spoiler: move options.has_spoiler,
+    }
+}
+
+/// A video item.
+pub fn MediaItem.video(move media: MediaFile, move options: MediaItem.VideoOptions) -> MediaItem {
+    MediaItem {
+        type: "video",
+        media: move media,
+        thumbnail: move options.thumbnail,
+        cover: move options.cover,
+        start_timestamp: move options.start_timestamp,
+        caption: move options.caption,
+        parse_mode: move options.parse_mode,
+        caption_entities: move options.caption_entities,
+        show_caption_above_media: move options.show_caption_above_media,
+        width: move options.width,
+        height: move options.height,
+        duration: move options.duration,
+        supports_streaming: move options.supports_streaming,
+        has_spoiler: move options.has_spoiler,
+    }
+}
+
+/// An animation item.
+pub fn MediaItem.animation(move media: MediaFile, move options: MediaItem.AnimationOptions) -> MediaItem {
+    MediaItem {
+        type: "animation",
+        media: move media,
+        thumbnail: move options.thumbnail,
+        caption: move options.caption,
+        parse_mode: move options.parse_mode,
+        caption_entities: move options.caption_entities,
+        show_caption_above_media: move options.show_caption_above_media,
+        width: move options.width,
+        height: move options.height,
+        duration: move options.duration,
+        has_spoiler: move options.has_spoiler,
+    }
+}
+
+/// An audio item.
+pub fn MediaItem.audio(move media: MediaFile, move options: MediaItem.AudioOptions) -> MediaItem {
+    MediaItem {
+        type: "audio",
+        media: move media,
+        thumbnail: move options.thumbnail,
+        caption: move options.caption,
+        parse_mode: move options.parse_mode,
+        caption_entities: move options.caption_entities,
+        duration: move options.duration,
+        performer: move options.performer,
+        title: move options.title,
+    }
+}
+
+/// A document item.
+pub fn MediaItem.document(move media: MediaFile, move options: MediaItem.DocumentOptions) -> MediaItem {
+    MediaItem {
+        type: "document",
+        media: move media,
+        thumbnail: move options.thumbnail,
+        caption: move options.caption,
+        parse_mode: move options.parse_mode,
+        caption_entities: move options.caption_entities,
+        disable_content_type_detection: move options.disable_content_type_detection,
+    }
+}

@@ -1,0 +1,132 @@
+namespace plasmagram
+
+/// The largest file that is downloaded to be sent on, which is the most a bot can upload.
+priv const MAX_DOWNLOAD_BYTES: u64 = 50 * 1024 * 1024
+
+/// A file to send to Telegram. It is read when the request is sent, and can be sent many times.
+@derive(Eq, Show)
+pub struct Upload {
+    /// The name Telegram shows for the file.
+    pub file_name: Option<str>
+    priv source: Upload.Source
+}
+
+/// Where the content of a file comes from.
+@derive(Eq, Show)
+pub enum Upload.Source {
+    Bytes(Vec<u8>)
+    Path(str)
+    Url(str)
+}
+
+/// The content of a file could not be read.
+@derive(Eq)
+pub struct UploadFailed {
+    /// The path or URL. A bot token in it is hidden.
+    pub place: str
+    pub reason: str
+}
+
+impl std.Show for UploadFailed {
+    fn show(x: Self, mut s: str) { s.push(x.reason) }
+}
+
+/// A file from bytes already in memory. It has no name until `with_file_name` gives it one.
+pub fn Upload.from_bytes(move content: Vec<u8>) -> Upload {
+    Upload { file_name: .None, source: .Bytes(move content) }
+}
+
+/// A file from pieces of content, one after the other.
+pub fn Upload.from_pieces(pieces: [Vec<u8>]) -> Upload {
+    let content: Vec<u8> = []
+    for piece in pieces { content.append_cloned(piece) }
+    Upload.from_bytes(move content)
+}
+
+/// A file on this computer, named after the last part of its path.
+pub fn Upload.from_path(path: str) -> Upload {
+    Upload { file_name: last_part(path), source: .Path(path.clone()) }
+}
+
+/// A file to download first, named after the last part of its URL.
+pub fn Upload.from_url(url: str) -> Upload {
+    let address = match try url.split_once("://") {
+        .Ok(split) => split.after.clone(),
+        .Err(_) => url.clone(),
+    }
+    let without_query = address.split("?")[0].split("#")[0].clone()
+    Upload { file_name: last_part(without_query), source: .Url(url.clone()) }
+}
+
+/// The file that a server answered with. Fails if the answer is an error page.
+pub fn Upload.from_response(move response: http.ClientResponse) -> Upload fails { UploadFailed } {
+    let content = body_of(response, response.url)?
+    Upload.from_bytes(move content)
+}
+
+pub fn Upload.with_file_name(move upload: Upload, file_name: str) -> Upload {
+    upload.file_name = .Some(file_name.clone())
+    upload
+}
+
+/// Tells about a likely mistake, such as a URL given to `from_path`.
+pub fn Upload.warning(upload: Upload) -> Option<str> {
+    match upload.source {
+        .Path(path) if path.starts_with("http:") || path.starts_with("https:") => .Some(
+            "'${hide_tokens(path)}' is used as a local file path but looks like a URL. Is this a mistake?",
+        ),
+        _ => .None,
+    }
+}
+
+/// The content of the file, from memory, disk or the network.
+pub fn Upload.read(upload: Upload) -> Vec<u8> needs { std.sys.Fs, http.Client } fails { UploadFailed } {
+    match upload.source {
+        .Bytes(content) => content.clone(),
+        .Path(path) => read_path(path)?,
+        .Url(url) => download(url)?,
+    }
+}
+
+priv fn read_path(path: str) -> Vec<u8> needs { std.sys.Fs } fails { UploadFailed } {
+    try {
+        std.sys.Fs.read(path)?
+    } catch {
+        error => fail upload_failed(path, "could not read '$path': $error"),
+    }
+}
+
+priv fn download(url: str) -> Vec<u8> needs { http.Client } fails { UploadFailed } {
+    let request = http.ClientRequest.get(url)
+    request.max_response_bytes = MAX_DOWNLOAD_BYTES
+    let response = try {
+        http.execute_with_redirects(request, http.RedirectConfig {})?
+    } catch {
+        http.ClientError.Request { kind, .. } => fail upload_failed(url, "could not download '$url': $kind"),
+        http.ClientError.Response { kind, .. } => fail upload_failed(url, "could not download '$url': $kind"),
+    }
+    body_of(response, url)?
+}
+
+/// The body of a successful answer that has one.
+priv fn body_of(response: http.ClientResponse, url: str) -> Vec<u8> fails { UploadFailed } {
+    if response.status < 200 || response.status >= 300 {
+        fail upload_failed(url, "download failed, received HTTP status ${response.status} from '$url'")
+    }
+    if response.body.len() == 0 { fail upload_failed(url, "no response body from '$url'") }
+    response.body.clone()
+}
+
+priv fn upload_failed(place: str, reason: str) -> UploadFailed {
+    UploadFailed { place: hide_tokens(place), reason: hide_tokens(reason) }
+}
+
+/// What comes after the last `/` or `\`, ignoring trailing ones.
+priv fn last_part(path: str) -> Option<str> {
+    let parts = path.replace("\\", "/").split("/")
+    for i in 0..parts.len() {
+        let part = parts[parts.len() - 1 - i]
+        if part != "" { return .Some(part.clone()) }
+    }
+    .None
+}

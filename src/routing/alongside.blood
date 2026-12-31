@@ -1,0 +1,22 @@
+namespace plasmagram
+
+/// Runs `side` at the same time as the rest of the routes, on a copy of the event. Returns when both
+/// are done. If both fail, the failure of `rest` counts.
+pub fn Flow.alongside<X: std.Show + std.Portable + std.Clone>(
+    mut flow: Flow,
+    side: (mut Flow) -> Result<(), X>,
+    rest: (mut Flow) -> Result<(), X>,
+) -> Result<(), X> needs { std.tasks.Tasks } {
+    // A task only reads what is around it, so it works on a copy of its own.
+    let start = flow.clone()
+    flow.tried = true
+    scope {
+        let task = fork {
+            let own = start.clone()
+            side(mut own).clone()
+        }
+        let main = rest(mut flow).clone()
+        let other = std.tasks.Task.join_ok(move task)
+        if main.is_ok() { other } else { main }
+    }
+}

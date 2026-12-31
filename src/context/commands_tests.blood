@@ -1,0 +1,40 @@
+namespace plasmagram
+
+test "match_command finds a command for this bot at the start of a message" {
+    let start = command_event("/start args", 6)
+    assert start.match_command(["start"]) == .Some(Command { name: "start", args: "args" })
+    assert start.match_command(["help", "start"]) == .Some(Command { name: "start", args: "args" })
+    assert start.match_command(["help"]) == .None
+
+    let later = Message {
+        text: .Some("Test with /start args"),
+        entities: .Some([MessageEntity { type: "bot_command", offset: 10, length: 6 }]),
+    }
+    assert event_of(Update { message: .Some(later) }).match_command(["start"]) == .None
+
+    assert text_event("/start").match_command(["start"]) == .None
+}
+
+test "match_command takes names with a slash too" {
+    let start = command_event("/start args", 6)
+    assert start.match_command(["/help", "/start"]) == .Some(Command { name: "start", args: "args" })
+    assert start.match_command(["/help"]) == .None
+}
+
+test "match_command knows every username of the bot" {
+    let bot = BotFullInfo { username: .Some("bot") }
+    assert starts(bot, "/start@BoT")
+    assert !starts(bot, "/start@not")
+    assert !starts(bot, "/start@other_bot")
+    assert starts(BotFullInfo { username: .Some("other_bot") }, "/start@other_bot")
+
+    let two_names = BotFullInfo { username: .Some("bot"), active_usernames: .Some(["bot", "Other_Bot"]) }
+    assert starts(two_names, "/start@other_bot")
+}
+
+/// Whether the bot takes a message with this command as a `start` command with its arguments.
+priv fn starts(account: BotFullInfo, command: str) -> bool {
+    let sent = command_event("$command args", command.len().to_i64())
+    let event = Event { account: account.clone(), ..sent }
+    event.match_command(["start"]) == .Some(Command { name: "start", args: "args" })
+}

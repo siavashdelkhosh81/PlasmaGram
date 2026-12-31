@@ -1,0 +1,74 @@
+namespace plasmagram
+
+/// Keeps text under names. Provide your own layer to keep it in a file or a database.
+pub shareable service Shelf {
+    fn read(key: str) -> Option<str> fails { ShelfFailed };
+    fn write(key: str, value: str) -> () fails { ShelfFailed };
+    fn erase(key: str) -> () fails { ShelfFailed };
+}
+
+@derive(Eq, Show)
+pub struct ShelfFailed {
+    pub reason: str
+}
+
+/// Tells what is on a `Shelf.InMemory`.
+pub shareable service ShelfContents {
+    /// All values that have not expired, in the order they were first written.
+    fn values() -> Vec<str>;
+}
+
+@derive(Copy)
+pub struct InMemoryOptions {
+    /// Forgets a value this long after it was written.
+    pub lifetime: Option<std.time.Duration> = .None
+}
+
+/// Keeps values until the program ends. Good for trying things out.
+pub layer Shelf.InMemory(options: InMemoryOptions): Shelf, ShelfContents needs { std.sys.Clock } {
+    let entries: Shared<std.sync.Mutex<Map<str, Stored>>> = Shared.new_mutex(Map.new())
+    defer release_entries(move entries)
+
+    fn read(key: str) -> Option<str> fails { ShelfFailed } {
+        let now = std.time.wall_ns()
+        entries.with_mutex { mut entries => read_live(mut entries, key, now) }
+    }
+    fn write(key: str, value: str) -> () fails { ShelfFailed } {
+        let expires_at = expiry_time(options.lifetime)
+        entries.with_mutex { mut entries =>
+            entries.insert(key.clone(), Stored { value: value.clone(), expires_at })
+        }
+    }
+    fn erase(key: str) -> () fails { ShelfFailed } {
+        entries.with_mutex { mut entries => let _ = entries.shift_remove(key) }
+    }
+    fn values() -> Vec<str> {
+        let now = std.time.wall_ns()
+        entries.with_mutex { entries => live_values(entries, now) }
+    }
+}
+
+priv struct Stored {
+    value: str
+    expires_at: Option<i64>
+}
+
+/// The value under `key`. A value that has expired is removed instead.
+priv fn read_live(mut entries: Map<str, Stored>, key: str, now: i64) -> Option<str> {
+    let .Some(stored) = entries.get_view(key) else { return .None }
+    if !has_expired(stored.expires_at, now) { return .Some(stored.value.clone()) }
+    let _ = entries.shift_remove(key)
+    .None
+}
+
+priv fn live_values(entries: Map<str, Stored>, now: i64) -> Vec<str> {
+    let values: Vec<str> = []
+    entries.for_each { _, stored =>
+        if !has_expired(stored.expires_at, now) { values.push(stored.value.clone()) }
+    }
+    values
+}
+
+priv fn release_entries(move entries: Shared<std.sync.Mutex<Map<str, Stored>>>) {
+    Shared.release_mutex(move entries)
+}

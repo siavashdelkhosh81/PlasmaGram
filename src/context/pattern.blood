@@ -1,0 +1,75 @@
+namespace plasmagram
+
+/// What a text has to look like: one of some exact texts, any text, or a match for a regular expression.
+@derive(Eq, Show)
+pub struct Pattern {
+    priv texts: Vec<str> = Vec.new<str>()
+    priv expressions: Vec<str> = Vec.new<str>()
+    priv anything: bool = false
+}
+
+/// The part of a text that fits a pattern.
+@derive(Eq, Show)
+pub struct Found {
+    pub text: str
+    /// What each group of the regular expression matched.
+    pub groups: Vec<Option<str>> = Vec.new<Option<str>>()
+}
+
+/// The text is not a regular expression.
+@derive(Eq, Show)
+pub struct BadPattern {
+    pub expression: str
+    pub reason: str
+}
+
+/// Fits every text.
+pub fn Pattern.any() -> Pattern {
+    Pattern { anything: true }
+}
+
+/// Fits this text and nothing else.
+pub fn Pattern.exact(text: str) -> Pattern {
+    Pattern.any_of([text.clone()])
+}
+
+/// Fits each of these texts and nothing else.
+pub fn Pattern.any_of(texts: [str]) -> Pattern {
+    let own: Vec<str> = []
+    for i in 0..texts.len() { own.push(texts[i].clone()) }
+    Pattern { texts: own }
+}
+
+/// Fits every text that holds a match. Use `^` and `$` to match from the start or to the end.
+pub fn Pattern.regex(expression: str) -> Pattern fails { BadPattern } {
+    let _ = try { compile(expression)? } catch {
+        refused => fail BadPattern { expression: expression.clone(), reason: refused.why.clone() }
+    }
+    Pattern { expressions: [expression.clone()] }
+}
+
+/// Fits what either pattern fits.
+pub fn Pattern.or(move pattern: Pattern, move other: Pattern) -> Pattern {
+    pattern.texts.append_move(other.texts)
+    pattern.expressions.append_move(other.expressions)
+    pattern.anything = pattern.anything || other.anything
+    pattern
+}
+
+pub fn Pattern.find(pattern: Pattern, text: str) -> Option<Found> {
+    if pattern.anything || pattern.texts.contains(text) { return .Some(Found { text: text.clone() }) }
+    for expression in pattern.expressions {
+        // `regex` already refused the expressions that do not compile.
+        let matcher = compile(expression) catch { regex.Refused { .. } => continue }
+        if matcher.captures(text) is .Some(captures) {
+            let groups: Vec<Option<str>> = []
+            for i in 1..captures.len() { groups.push(captures.text(text, i)) }
+            return .Some(Found { text: captures.text(text, 0) ?? "", groups })
+        }
+    }
+    .None
+}
+
+priv fn compile(expression: str) -> regex.Matcher fails { regex.Refused } {
+    regex.Matcher.compile(expression, regex.CompileOptions {})?
+}

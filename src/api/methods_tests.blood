@@ -1,0 +1,84 @@
+namespace plasmagram
+
+test "a method sends its parameters and only the options that were set" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Telegram.Fake } {
+        Script.add("sendMessage", .Answer(std.json.encode(Message { message_id: 5 })))
+        let options = SendMessageOptions { disable_notification: .Some(true) }
+        assert Telegram.send_message_with(.Name("@news"), "hi", options)?.message_id == 5
+        let expected = Payload.Object([
+            ("chat_id", .Text("@news")),
+            ("text", .Text("hi")),
+            ("disable_notification", .Bool(true)),
+        ])
+        assert Script.calls() == [SentCall { method: "sendMessage", payload: expected }]
+    }
+}
+
+test "an ephemeral message is addressed to the callback query" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Telegram.Fake } {
+        Script.add("sendMessage", .Answer(std.json.encode(Message {})))
+        let _ = Telegram.send_ephemeral_message("query", "hi")?
+        let parameters = Payload.Object([("callback_query_id", .Text("query"))])
+        let expected = Payload.Object([("text", .Text("hi")), ("ephemeral_message_parameters", parameters)])
+        assert Script.calls()[0].payload == expected
+    }
+}
+
+test "an album keeps the files to upload" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Telegram.Fake } {
+        Script.add("sendMediaGroup", .Answer("[]"))
+        let photo = MediaItem.photo(.New(Upload.from_bytes(b"abc")), MediaItem.PhotoOptions {})
+        let _ = Telegram.send_media_group(.Num(1), [move photo])?
+        assert Script.calls()[0].payload.has_upload()
+    }
+}
+
+test "a result of the wrong shape is a failure, not a crash" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Telegram.Fake } {
+        Script.add("getMe", .Answer("[]"))
+        assert (try Telegram.get_me()) is .Err(.Unreachable(_))
+    }
+}
+
+test "files deep inside a call are uploaded" {
+    let file = MediaFile.New(Upload.from_path("a.bin"))
+    provide { Lab } {
+        for method in ["setMyProfilePhoto", "addStickerToSet"] { Script.add(method, .Answer("true")) }
+        for method in ["postStory", "sendPoll", "sendPaidMedia"] { Script.add(method, .Answer("{}")) }
+        Script.add("sendMediaGroup", .Answer("[]"))
+
+        let _ = Telegram.set_my_profile_photo(.Static(InputProfilePhotoStatic { photo: file.clone() }))?
+        let _ = Telegram.add_sticker_to_set(1, "set", InputSticker { sticker: file.clone(), format: "static" })?
+        let _ = Telegram.post_story("biz", .Video(InputStoryContentVideo { video: file.clone() }), 86_400)?
+        let photo = InputPollOptionMedia.Photo(InputMediaPhoto { media: file.clone() })
+        let _ = Telegram.send_poll(.Num(1), "Which?", [InputPollOption { text: "This", media: .Some(photo) }])?
+        let video = InputPaidMediaVideo { media: file.clone(), cover: .Some(file.clone()) }
+        let _ = Telegram.send_paid_media(.Num(1), 5, [.Video(video)])?
+        let live = MediaItem.live_photo(file.clone(), file.clone(), MediaItem.PhotoOptions {})
+        let _ = Telegram.send_media_group(.Num(1), [live])?
+
+        let counts: Vec<u64> = []
+        for call in Script.calls() { counts.push(files_in(call.payload)) }
+        assert counts == [1, 1, 1, 1, 2, 2]
+    }
+}
+
+test "new rich content replaces the text of an edited message" {
+    provide { Lab } {
+        Script.add("editMessageText", .Answer("{}"))
+        let options = EditMessageTextOptions { rich_message: .Some(InputRichMessage {}) }
+        let _ = Telegram.edit_message_text_with(.Num(1), 2, "", options)?
+        assert_sent("editMessageText", r#"{"chat_id":1,"message_id":2,"rich_message":{}}"#)?
+    }
+}
+
+priv fn files_in(payload: Payload) -> u64 {
+    let count: u64 = 0
+    match payload {
+        .File(_) => count = 1,
+        .List(items) => for item in items { count += files_in(item) },
+        .Object(fields) => for (_, value) in fields { count += files_in(value) },
+        _ => (),
+    }
+    count
+}

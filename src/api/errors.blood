@@ -1,0 +1,63 @@
+namespace plasmagram
+
+/// Why a call to Telegram did not work.
+///
+/// It is one type, not two, so that a handler that calls Telegram fails with one type of error.
+/// `Flow.guard` and `Robot.listen` need that.
+@derive(Eq)
+pub enum CallFailed {
+    Refused(Refused)
+    Unreachable(Unreachable)
+}
+
+impl std.Show for CallFailed {
+    fn show(x: Self, mut s: str) {
+        match x {
+            .Refused(refused) => s.push("$refused"),
+            .Unreachable(unreachable) => s.push("$unreachable"),
+        }
+    }
+}
+
+/// Telegram got the call and said no.
+@derive(Eq)
+pub struct Refused {
+    pub method: str
+    /// Telegram's error code, which looks like an HTTP status.
+    pub code: i64
+    pub description: str
+    /// How to get around the error, for some errors.
+    pub parameters: ResponseParameters = ResponseParameters {}
+}
+
+impl std.Show for Refused {
+    fn show(x: Self, mut s: str) { s.push("Call to '${x.method}' failed! (${x.code}: ${x.description})") }
+}
+
+/// The call got no usable answer: the network failed, or something other than Telegram answered.
+@derive(Eq)
+pub struct Unreachable {
+    pub method: str
+    /// What to add after "failed!", with a leading space. Empty when there is nothing safe to add.
+    pub reason: str
+}
+
+impl std.Show for Unreachable {
+    fn show(x: Self, mut s: str) { s.push("Network request for '${x.method}' failed!${x.reason}") }
+}
+
+/// What the network layer knows about a failed call.
+priv struct NetworkTrouble {
+    /// The status line, if there was any answer.
+    status: Option<(str, str)> = .None
+    /// The full error text. It may hold the URL, and with it the bot token.
+    detail: str = ""
+}
+
+/// Keeps `detail` only when `show_private` is on.
+fn Unreachable.from_trouble(method: str, trouble: NetworkTrouble, show_private: bool) -> Unreachable {
+    let reason = ""
+    if trouble.status is .Some((code, text)) { reason.push(" ($code: $text)") }
+    if show_private && trouble.detail != "" { reason.push(" ${trouble.detail}") }
+    Unreachable { method: method.clone(), reason }
+}

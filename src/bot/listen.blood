@@ -1,0 +1,268 @@
+namespace plasmagram
+
+pub struct ListenOptions {
+    /// How many updates to take at once, from 1 to 100.
+    pub limit: u64 = 100
+    /// How long Telegram waits for an update before it answers with none.
+    pub timeout_seconds: u64 = 30
+    /// The kinds of updates to get. Leave it empty for Telegram's default.
+    pub kinds: Vec<str> = Vec.new<str>()
+    /// Skips the updates that came in while the bot was off.
+    pub drop_pending: bool = false
+}
+
+@derive(Eq)
+pub enum ListenFailed {
+    Call(CallFailed)
+    /// The bot gets its updates through a hook, so there is nothing to listen to.
+    HookInUse
+}
+
+impl std.Show for ListenFailed {
+    fn show(x: Self, mut s: str) {
+        match x {
+            .Call(failure) => s.push("$failure"),
+            .HookInUse => s.push("A hook takes the updates of this bot, so it cannot listen for them too."),
+        }
+    }
+}
+
+/// Something went wrong while listening, and the bot goes on.
+pub enum ListenTrouble {
+    /// Telegram could not be reached or is busy. The bot tries again after a while.
+    Retrying(CallFailed)
+    /// An update is not what this version of the library expects. It is skipped, because Telegram
+    /// would send it again and again, and nothing after it.
+    Skipped { update_id: i64, reason: str }
+}
+
+impl std.Show for ListenTrouble {
+    fn show(x: Self, mut s: str) {
+        match x {
+            .Retrying(failure) => s.push("$failure Trying again."),
+            .Skipped { update_id, reason } => s.push("Skipped update $update_id, which could not be read: $reason"),
+        }
+    }
+}
+
+/// How long to wait after a failed request for updates, when Telegram does not say.
+priv const POLL_AGAIN_SECONDS: i64 = 3
+
+/// How much longer than asked Telegram may take to answer. After that the connection must be dead.
+priv const LATE_SECONDS: u64 = 30
+
+/// Asks Telegram for updates again and again, and runs the routes for each, one after the other.
+/// Returns after `Robot.halt`. Does nothing when the bot listens already.
+///
+/// A handler that fails does not stop the bot: `on_failure` decides what to do. Waits and tries
+/// again when Telegram is down or busy. Fails when the token is wrong or another copy of the bot
+/// is listening.
+///
+/// It says nothing while it waits for Telegram. Use `Robot.listen_with` to log that.
+pub fn Robot.listen<X: std.Show>(
+    options: ListenOptions,
+    routes: (mut Flow) -> Result<(), X>,
+    on_failure: (HandlerFailure<X>) -> (),
+) needs { Robot, Telegram, std.tasks.Tasks } fails { ListenFailed } {
+    Robot.listen_with<X>(options, { _ => () }, { _ => () }, routes, on_failure)?
+}
+
+/// Like `Robot.listen`, and calls `on_start` just before it asks for the first updates, and
+/// `on_trouble` for each problem that it gets past by itself.
+pub fn Robot.listen_with<X: std.Show>(
+    options: ListenOptions,
+    on_start: (BotFullInfo) -> (),
+    on_trouble: (ListenTrouble) -> (),
+    routes: (mut Flow) -> Result<(), X>,
+    on_failure: (HandlerFailure<X>) -> (),
+) needs { Robot, Telegram, std.tasks.Tasks } fails { ListenFailed } {
+    if !Robot.start_listening()? { return }
+    defer Robot.stop_listening()
+
+    let .Some(account) = start_unless_halted(options.drop_pending, on_trouble)? else { return }
+    on_start(account.clone())
+
+    // The newest update that was handed to the routes. Asking for the ones after it tells
+    // Telegram that it is done.
+    let last: i64 = 0
+    while !Robot.is_halted() {
+        let .Some(updates) = next_updates_unless_halted(options, last + 1, on_trouble)? else { break }
+        for (id, incoming) in updates {
+            if Robot.is_halted() { break }
+            last = id
+            match incoming {
+                .Ok(update) => {
+                    let event = Event { update: update.clone(), account: account.clone() }
+                    if run_routes(event, 0, routes) is .Err(failure) { on_failure(failure) }
+                }
+                .Err(reason) => on_trouble(.Skipped { update_id: id, reason: reason.clone() }),
+            }
+        }
+    }
+    confirm_updates(last + 1)?
+}
+
+/// Gets the bot ready, unless it is halted first. Tries again when Telegram is down or busy.
+priv fn start_unless_halted(
+    drop_pending: bool,
+    on_trouble: (ListenTrouble) -> (),
+) -> Option<BotFullInfo> needs { Robot, Telegram, std.tasks.Tasks } fails { ListenFailed } {
+    let wait_ms = FIRST_WAIT_MS
+    loop {
+        let failure = match move start_or_halt(drop_pending) {
+            .Some(.Ok(account)) => return .Some(account),
+            .Some(.Err(failure)) => failure,
+            .None => return .None,
+        }
+        if !is_temporary(failure) { fail ListenFailed.Call(failure) }
+        on_trouble(.Retrying(failure.clone()))
+        if !wait_unless_halted(wait_before_retry(failure, mut wait_ms)) { return .None }
+    }
+}
+
+/// Waits for updates, unless the bot is halted first. Tries again after any failure but a wrong
+/// token or a second copy of the bot.
+priv fn next_updates_unless_halted(
+    options: ListenOptions,
+    offset: i64,
+    on_trouble: (ListenTrouble) -> (),
+) -> Option<Vec<(i64, Result<Update, str>)>> needs { Robot, Telegram, std.tasks.Tasks } fails { ListenFailed } {
+    let request = updates_request(options, offset)
+    let patience = options.timeout_seconds + LATE_SECONDS
+    loop {
+        let failure = match move read_updates_or_halt(request, patience) {
+            .Some(.Ok(updates)) => return .Some(updates),
+            .Some(.Err(failure)) => failure,
+            .None => return .None,
+        }
+        if stops_polling(failure) { fail ListenFailed.Call(failure) }
+        on_trouble(.Retrying(failure.clone()))
+        let seconds = retry_after_seconds(failure) ?? POLL_AGAIN_SECONDS
+        if !wait_unless_halted(seconds * 1000) { return .None }
+    }
+}
+
+// Each `race` has a function of its own, because Blood 0.0.26 cannot compile one next to a call of
+// a closure parameter. All give `.None`, or false, when the bot was halted.
+
+priv fn start_or_halt(
+    drop_pending: bool,
+) -> Option<Result<BotFullInfo, CallFailed>> needs { Robot, Telegram, std.tasks.Tasks } {
+    race {
+        { .Some(start_polling(drop_pending)) },
+        { halted() },
+    }
+}
+
+priv fn read_updates_or_halt(
+    request: Payload,
+    patience: u64,
+) -> Option<Result<Vec<(i64, Result<Update, str>)>, CallFailed>> needs { Robot, Telegram, std.tasks.Tasks } {
+    race {
+        { .Some(try read_updates_in_time(request, patience)) },
+        { halted() },
+    }
+}
+
+priv fn wait_unless_halted(ms: i64) -> bool needs { Robot, std.tasks.Tasks } {
+    if ms == 0 { return !Robot.is_halted() }
+    let waited: Option<bool> = race {
+        { .Some(pause(ms)) },
+        { halted() },
+    }
+    waited.is_some()
+}
+
+/// Waits for `halt`. The other side of a race, which then gives up its work.
+priv fn halted<T>() -> Option<T> needs { Robot } {
+    Robot.wait_for_halt()
+    .None
+}
+
+/// Turns off any webhook, which would keep updates from us, and finds out the bot's account.
+priv fn start_polling(
+    drop_pending: bool,
+) -> Result<BotFullInfo, CallFailed> needs { Robot, Telegram } {
+    try {
+        let _ = delete_webhook(drop_pending)?
+        Robot.prepare()?
+        known_account()?
+    }
+}
+
+priv fn delete_webhook(drop_pending: bool) -> bool needs { Telegram } fails { CallFailed } {
+    let options = DeleteWebhookOptions {}
+    if drop_pending { options.drop_pending_updates = .Some(true) }
+    Telegram.delete_webhook_with(options)?
+}
+
+/// The account of a robot that was just prepared.
+priv fn known_account() -> BotFullInfo needs { Robot } fails { CallFailed } {
+    match try Robot.account() {
+        .Ok(account) => account,
+        .Err(_) => fail CallFailed.Unreachable(Unreachable { method: "getMe", reason: "" }),
+    }
+}
+
+priv fn updates_request(options: ListenOptions, offset: i64) -> Payload {
+    let fields: Vec<(str, Payload)> = [
+        ("offset", .Int(offset)),
+        ("limit", .Int(options.limit.to_i64())),
+        ("timeout", .Int(options.timeout_seconds.to_i64())),
+    ]
+    if !options.kinds.is_empty() { fields.push(("allowed_updates", Payload.of(options.kinds))) }
+    .Object(move fields)
+}
+
+priv fn read_updates_in_time(
+    request: Payload,
+    seconds: u64,
+) -> Vec<(i64, Result<Update, str>)> needs { Telegram, std.tasks.Tasks } fails { CallFailed } {
+    let outcome = try {
+        with_timeout(std.time.seconds(seconds.to_i64())) { try read_updates(request) }
+    } catch {
+        std.tasks.Timeout { .. } => fail CallFailed.Unreachable(Unreachable {
+            method: "getUpdates",
+            reason: " (no answer in $seconds seconds)",
+        })
+    }
+    outcome?
+}
+
+/// Asks for updates and reads them one by one, each with its id, so that one that cannot be read
+/// does not take the others with it.
+priv fn read_updates(request: Payload) -> Vec<(i64, Result<Update, str>)> needs { Telegram } fails { CallFailed } {
+    let answer = Telegram.call("getUpdates", request)?
+    let items = try { std.json.decode<Vec<std.json.Value>>(answer)? } catch {
+        std.json.Bad { .. } => fail unreadable_updates()
+    }
+    let updates: Vec<(i64, Result<Update, str>)> = []
+    for item in items {
+        let id = number_at(item, "update_id") ?? fail unreadable_updates()
+        match try std.json.decode<Update>(item.encode()) {
+            .Ok(update) => updates.push((id, .Ok(update))),
+            .Err(bad) => updates.push((id, .Err("$bad"))),
+        }
+    }
+    updates
+}
+
+priv fn unreadable_updates() -> CallFailed {
+    .Unreachable(Unreachable { method: "getUpdates", reason: " (the result is not a list of updates)" })
+}
+
+/// A wrong token (401), or another copy of the bot that takes the updates (409).
+priv fn stops_polling(failure: CallFailed) -> bool {
+    match failure {
+        .Refused(refused) => refused.code == 401 || refused.code == 409,
+        .Unreachable(_) => false,
+    }
+}
+
+priv fn confirm_updates(offset: i64) needs { Telegram } fails { ListenFailed } {
+    let request = GetUpdatesOptions { offset: .Some(offset), limit: .Some(1) }
+    match try Telegram.get_updates_with(request) {
+        .Ok(_) => (),
+        .Err(failure) => fail ListenFailed.Call(failure),
+    }
+}

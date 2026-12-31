@@ -1,0 +1,104 @@
+namespace plasmagram
+
+priv fn is_refused(filter: str) -> bool { (try Filter.parse(filter)) is .Err(BadFilter { .. }) }
+
+priv fn message_event(move message: Message) -> Event { event_of(Update { message: .Some(message) }) }
+
+priv fn edited_event(move message: Message) -> Event { event_of(Update { edited_message: .Some(Nested.of(message)) }) }
+
+test "an empty filter is refused" {
+    for filter in ["", ":", "::", "  "] { assert is_refused(filter) }
+}
+
+test "a filter with an unknown or missing last part is refused" {
+    assert is_refused("message:")
+    assert is_refused("::me")
+}
+
+test "a filter can name a kind of update" {
+    let event = message_event(Message {})
+    assert event.fits("message")?
+    assert !event.fits("edited_message")?
+}
+
+test "a filter can name a field of a message" {
+    let event = text_event("")
+    assert event.fits("message:text")?
+    assert !event.fits("edited_message")?
+    assert !event.fits("edited_message:text")?
+}
+
+test "a filter without a kind means messages and channel posts" {
+    let event = text_event("")
+    assert event.fits(":text")?
+    assert channel_text_event("").fits(":text")?
+    assert !event.fits(":entities")?
+    assert !event.fits(":caption")?
+    assert !event.fits("edited_message")?
+}
+
+test "a filter without a field means the marked parts of the text" {
+    let link = MessageEntity { type: "url" }
+    let event = message_event(Message { text: .Some(""), entities: .Some([link]) })
+    assert event.fits("message::url")?
+    assert event.fits("::url")?
+    assert !event.fits("edited_message")?
+}
+
+test "msg and edit stand for new and edited messages" {
+    let new = text_event("")
+    for filter in ["msg", "msg:text", "message", ":text"] { assert new.fits(filter)? }
+    for filter in ["msg:entities", ":audio"] { assert !new.fits(filter)? }
+
+    let edited = edited_event(Message { text: .Some("") })
+    for filter in ["edit", "edit:text", "edited_message"] { assert edited.fits(filter)? }
+    for filter in [":text", "edit:entities"] { assert !edited.fits(filter)? }
+}
+
+test "media and file stand for several fields" {
+    let event = edited_event(Message { photo: .Some([]), caption: .Some("") })
+    for filter in ["edit", "edit:photo", "edited_message:media", "edit:caption", "edited_message:file", "edit:file"] {
+        assert event.fits(filter)?
+    }
+    for filter in [":photo", ":media", ":file"] { assert !event.fits(filter)? }
+}
+
+test "a filter can name a detail of a field" {
+    let link = MessageEntity { type: "url" }
+    let marked = message_event(Message { text: .Some(""), entities: .Some([link]) })
+    assert marked.fits("message:entities:url")?
+
+    let bot = User { id: test_account().id, is_bot: true }
+    let left = message_event(Message { left_chat_member: .Some(bot) })
+    assert left.fits(":left_chat_member:me")?
+    assert left.fits(":left_chat_member:is_bot")?
+}
+
+test "an event can fit any one of several filters" {
+    let types = ["url", "bold", "bot_command", "cashtag", "code"]
+    let taken: Vec<str> = []
+    for type in types {
+        let event = message_event(Message {
+            text: .Some(""),
+            entities: .Some([MessageEntity { type: "italic" }, MessageEntity { type: type.clone() }]),
+        })
+        let _ = Flow.run(move event) { mut flow =>
+            flow.on(["::url", "::bold", "::bot_command", "::cashtag", "::code"]) { _ =>
+                taken.push(type.clone())
+            }?
+        }?
+    }
+    assert taken == types
+}
+
+test "a filter with several kinds leaves the right shortcut filled" {
+    let texts: Vec<str> = []
+    let _ = Flow.run(text_event("I <3 Blood")) { mut flow =>
+        flow.on([":text", "callback_query:data"]) { mut flow =>
+            assert flow.event.callback_query() == .None
+            let text: Option<str> = must(flow.event.any_message())?.text
+            texts.push(text ?? "")
+        }?
+    }?
+    assert texts == ["I <3 Blood"]
+}

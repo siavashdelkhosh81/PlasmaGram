@@ -1,0 +1,72 @@
+namespace plasmagram
+
+test "a call that came too soon is made again after the wait" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Telegram.Fake } {
+        Script.add("sendMessage", .Refuse { code: 429, retry_after: .Some(5) })
+        Script.add("sendMessage", .Refuse { code: 429, retry_after: .Some(2) })
+        Script.add("sendMessage", .Answer(sent_message_json(1)))
+        provide { Telegram.Patient(PatientOptions {}) } {
+            assert Telegram.send_message(.Num(7), "hi")?.message_id == 1
+        }
+        assert std.sys.Clock.now() == 7_000_000_000
+        let calls = Script.calls()
+        assert calls.len() == 3
+        assert calls[2] == calls[0]
+    }
+}
+
+test "patience ends after the last try" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Telegram.Fake } {
+        for _ in 0..3 { Script.add("sendMessage", .Refuse { code: 429, retry_after: .Some(1) }) }
+        provide { Telegram.Patient(PatientOptions { tries: 2 }) } {
+            assert (try Telegram.send_message(.Num(7), "hi")) is .Err(.Refused(Refused { code: 429, .. }))
+        }
+        assert Script.calls().len() == 3
+        assert std.sys.Clock.now() == 2_000_000_000
+    }
+}
+
+test "a wait that is too long is not taken" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Telegram.Fake } {
+        Script.add("sendMessage", .Refuse { code: 429, retry_after: .Some(61) })
+        provide { Telegram.Patient(PatientOptions {}) } {
+            assert (try Telegram.send_message(.Num(7), "hi")).is_err()
+        }
+        assert Script.calls().len() == 1
+        assert std.sys.Clock.now() == 0
+    }
+}
+
+test "other failures are not tried again" {
+    let steps: Vec<Step> = [
+        .Drop,
+        .Refuse { code: 500, retry_after: .None },
+        .Refuse { code: 400, retry_after: .None },
+        .Refuse { code: 429, retry_after: .None },
+    ]
+    for step in steps {
+        provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Telegram.Fake } {
+            Script.add("sendMessage", step)
+            provide { Telegram.Patient(PatientOptions {}) } {
+                assert (try Telegram.send_message(.Num(7), "hi")).is_err()
+            }
+            assert Script.calls().len() == 1
+        }
+    }
+}
+
+test "listening keeps its own way to wait" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Telegram.Fake } {
+        Script.add("getUpdates", .Refuse { code: 429, retry_after: .Some(1) })
+        provide { Telegram.Patient(PatientOptions {}) } { assert (try Telegram.get_updates()).is_err() }
+        assert Script.calls().len() == 1
+    }
+}
+
+test "a download waits too" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Telegram.Fake } {
+        Script.add("download", .Refuse { code: 429, retry_after: .Some(1) })
+        Script.add("download", .Answer("content"))
+        provide { Telegram.Patient(PatientOptions {}) } { assert Telegram.fetch("a.txt")? == b"content" }
+    }
+}

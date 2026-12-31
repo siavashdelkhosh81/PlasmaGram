@@ -1,0 +1,28 @@
+namespace plasmagram
+
+test "types: an empty inline query switch is still written" {
+    let button = InlineKeyboardButton { text: "Search", switch_inline_query: .Some("") }
+    assert std.json.encode(button) == r#"{"text":"Search","switch_inline_query":""}"#
+}
+
+test "types: input media is written as its variant, with the type filled in" {
+    let media = InputMedia.Photo(InputMediaPhoto { media: .Stored("file-id") })
+    assert std.json.encode(media) == r#"{"type":"photo","media":"file-id"}"#
+}
+
+test "types: input media is read back as the right variant" {
+    let media = std.json.decode<InputMedia>(r#"{"type":"video","media":"v"}"#)?
+    assert media is .Video(_)
+}
+
+test "types: variants that share a type are told apart by their fields" {
+    let cached = std.json.decode<InlineQueryResult>(r#"{"type":"photo","id":"1","photo_file_id":"f"}"#)?
+    assert cached is .CachedPhoto(_)
+}
+
+test "types: a chat id is a number or a username on the wire" {
+    assert std.json.encode(ChatId.Num(-100)) == "-100"
+    assert std.json.encode(ChatId.Name("@club")) == r#""@club""#
+    assert std.json.decode<ChatId>("42")? is .Num(_)
+    assert std.json.decode<ChatId>(r#""@club""#)? is .Name(_)
+}

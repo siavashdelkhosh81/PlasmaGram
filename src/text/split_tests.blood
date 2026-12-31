@@ -1,0 +1,43 @@
+namespace plasmagram
+
+test "a text that fits stays whole" {
+    assert split_text("") == []
+    assert split_text("hello world") == ["hello world"]
+    assert split_text_at("12345", 5) == ["12345"]
+}
+
+test "a long text is cut after a line, a space or a character" {
+    assert split_text_at("one two\nthree", 10) == ["one two\n", "three"]
+    assert split_text_at("one two three", 9) == ["one two ", "three"]
+    assert split_text_at("abcdefg", 3) == ["abc", "def", "g"]
+}
+
+test "an emoji counts as two and is never cut" {
+    assert split_text_at("👍👍👍", 4) == ["👍👍", "👍"]
+    assert split_text_at("a👍b", 2) == ["a", "👍", "b"]
+    assert split_text_at("👍a", 1) == ["👍", "a"]
+    assert split_text_at("ab", 0) == ["a", "b"]
+}
+
+test "the parts of a long text make the text again" {
+    let line = "Some words, ünd 👍 more words without an end. "
+    let text = ""
+    for i in 0..400 {
+        text.push(line)
+        if i % 7 == 0 { text.push("\n") }
+    }
+    let parts = split_text(text)
+    assert parts.len() > 4
+    assert std.text.join(parts, "") == text
+    for part in parts { assert byte_offset(part, 4096) == part.len() }
+}
+
+test "send_long_message sends each part and skips empty ones" {
+    provide { std.tasks.Tasks.Deterministic, Telegram.Fake } {
+        for id in 1..3 { Script.add("sendMessage", .Answer(sent_message_json(id))) }
+        let text = "${"a".repeat(4096)}${" ".repeat(4096)}b"
+        let sent = Telegram.send_long_message(.Num(7), text)?
+        assert [message.message_id for message in sent] == [1, 2]
+        assert Script.calls()[1].payload == .Object([("chat_id", .Int(7)), ("text", .Text("b"))])
+    }
+}

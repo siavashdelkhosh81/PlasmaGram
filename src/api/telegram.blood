@@ -1,0 +1,47 @@
+namespace plasmagram
+
+/// Calls the methods of the Bot API.
+pub shareable service Telegram {
+    /// Calls a method and returns its result as JSON. Prefer the typed functions, such as
+    /// `Telegram.send_message`, where there is one.
+    fn call(method: str, payload: Payload) -> str fails { CallFailed };
+    /// Gets the content of a file by the `file_path` that `Telegram.get_file` gives. Prefer
+    /// `Telegram.download`, which takes the file id.
+    fn fetch(file_path: str) -> Vec<u8> fails { CallFailed };
+}
+
+pub struct TelegramOptions {
+    /// The token that @BotFather gave you.
+    pub token: str
+    pub root: str = "https://api.telegram.org"
+    /// Uses Telegram's test environment instead of the real one.
+    pub test_environment: bool = false
+    /// How long to wait for an answer.
+    pub timeout_seconds: u64 = 500
+    /// The largest file to download. Telegram itself gives bots files of up to 20 MB. A Bot API
+    /// server of your own gives larger ones.
+    pub max_download_bytes: u64 = 20_971_520
+    /// Puts the full network error in `Unreachable`. It can hold the token, so keep such logs safe.
+    pub show_private_errors: bool = false
+}
+
+@derive(Eq)
+pub struct EmptyToken {}
+
+impl std.Show for EmptyToken {
+    fn show(x: Self, mut s: str) { s.push("Empty token!") }
+}
+
+/// Calls Telegram over the network.
+pub layer Telegram.Live(move options: TelegramOptions): Telegram needs { std.sys.Fs, std.sys.Random, http.Client } fails { EmptyToken } {
+    let token: str = checked_token(options)?
+    fn call(method: str, payload: Payload) -> str fails { CallFailed } {
+        send_call(options, token, method, payload)?
+    }
+    fn fetch(file_path: str) -> Vec<u8> fails { CallFailed } { fetch_file(options, token, file_path)? }
+}
+
+priv fn checked_token(options: TelegramOptions) -> str fails { EmptyToken } {
+    if options.token == "" { fail EmptyToken {} }
+    options.token.clone()
+}

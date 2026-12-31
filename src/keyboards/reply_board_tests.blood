@@ -1,0 +1,127 @@
+namespace plasmagram
+
+/// Reply boards of text buttons, one string per button.
+priv fn labels(rows: Vec<Vec<str>>) -> ReplyBoard {
+    ReplyBoard.from_labels(rows)
+}
+
+test "a reply board takes its first buttons" {
+    let board = ReplyBoard.from_buttons([[KeyboardButton { text: "button" }]])
+    assert board.markup.keyboard == [[KeyboardButton { text: "button" }]]
+}
+
+test "a reply board grows in rows and columns" {
+    let board = labels([["0"]])
+        .push([KeyboardButton { text: "1" }, KeyboardButton { text: "2" }])
+        .next_row()
+        .push([KeyboardButton { text: "3" }, KeyboardButton { text: "4" }])
+        .label("5")
+    assert board == labels([["0", "1", "2"], ["3", "4", "5"]])
+}
+
+test "a reply board holds every kind of button" {
+    let board = ReplyBoard.new()
+        .label("button")
+        .ask_contact("contact")
+        .ask_location("location")
+        .ask_poll("poll", .Some("quiz"))
+        .mini_app("web app", "https://example.com")
+        .ask_users("user", KeyboardButtonRequestUsers { request_id: 12, user_is_bot: .Some(true) })
+        .ask_chat("chat", KeyboardButtonRequestChat { request_id: 42, chat_is_channel: false })
+        .ask_managed_bot("bot", KeyboardButtonRequestManagedBot { request_id: 96 })
+    assert_json_equal(
+        std.json.encode(board.markup),
+        r#"{"keyboard":[[
+            {"text":"button"},
+            {"text":"contact","request_contact":true},
+            {"text":"location","request_location":true},
+            {"text":"poll","request_poll":{"type":"quiz"}},
+            {"text":"web app","web_app":{"url":"https://example.com"}},
+            {"text":"user","request_users":{"request_id":12,"user_is_bot":true}},
+            {"text":"chat","request_chat":{"request_id":42,"chat_is_channel":false}},
+            {"text":"bot","request_managed_bot":{"request_id":96}}
+        ]]}"#,
+    )?
+}
+
+test "a reply board sets its display options" {
+    let plain = ReplyBoard.new()
+    assert_json_equal(std.json.encode(plain.markup), r#"{"keyboard":[[]]}"#)?
+    let board = plain.clone()
+        .keep_open(true)
+        .only_for_some(false)
+        .hide_after_use(true)
+        .fit_height(false)
+        .hint("placeholder")
+        .require_reply(true)
+    assert_json_equal(
+        std.json.encode(board.markup),
+        r#"{
+            "keyboard":[[]],
+            "is_persistent":true,
+            "selective":false,
+            "one_time_keyboard":true,
+            "resize_keyboard":false,
+            "input_field_placeholder":"placeholder",
+            "force_reply":true
+        }"#,
+    )?
+}
+
+test "a reply board can be flipped" {
+    assert labels([["a"]]).flipped() == labels([["a"]])
+    assert labels([["a", "b", "c"]]).flipped() == labels([["a"], ["b"], ["c"]])
+    assert labels([["a", "b"], ["c", "d"], ["e"]]).flipped() == labels([["a", "c", "e"], ["b", "d"]])
+    assert labels([["a", "b"], ["c"], ["d", "e", "f"]]).flipped() == labels([["a", "c", "d"], ["b", "e"], ["f"]])
+    let board = labels([["a", "b", "c"], ["d", "e"], ["f"]])
+    assert board.flipped().flipped() == board
+}
+
+test "a reply board can be rewrapped" {
+    assert labels([["a"]]).rewrapped(4) == labels([["a"]])
+    assert labels([["a", "b", "c"]]).rewrapped(1) == labels([["a"], ["b"], ["c"]])
+    assert labels([["a", "b"], ["c", "d"], ["e"]]).rewrapped(3) == labels([["a", "b", "c"], ["d", "e"]])
+    assert labels([["a", "b"], ["c"], ["d", "e", "f"]]).rewrapped(5) == labels([["a", "b", "c", "d", "e"], ["f"]])
+    let letters = labels([["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]])
+    let bottom_full = labels([["a"], ["b", "c", "d"], ["e", "f", "g"], ["h", "i", "j"]])
+    assert letters.rewrapped_from_bottom(3) == bottom_full
+    let board = labels([["a", "b", "c"], ["d", "e"], ["f"]])
+    assert board.rewrapped(3).rewrapped(3) == board.rewrapped(3)
+}
+
+test "a reply board can be made from plain data" {
+    let rows: Vec<Vec<KeyboardButton>> = [
+        [KeyboardButton { text: "a" }, KeyboardButton { text: "b" }],
+        [KeyboardButton { text: "c" }, KeyboardButton { text: "d" }],
+    ]
+    assert ReplyBoard.from_buttons(rows.clone()).markup.keyboard == rows
+}
+
+test "a reply board can be stacked on another" {
+    let first = labels([["a", "b"], ["c"]])
+    let tall = first.clone().stack(first).stack(first)
+    assert tall == labels([["a", "b"], ["c"], ["a", "b"], ["c"], ["a", "b"], ["c"]])
+}
+
+test "rewrapping into full bottom rows leaves no empty row on top" {
+    let board = labels([["a", "b", "c", "d"]])
+    assert board.rewrapped_from_bottom(2) == labels([["a", "b"], ["c", "d"]])
+}
+
+test "a color and an icon go on the newest button" {
+    let board = ReplyBoard.new().label("no").paint("danger")?.badge("42")?
+    assert_json_equal(
+        std.json.encode(board.markup),
+        r#"{"keyboard":[[{"text":"no","style":"danger","icon_custom_emoji_id":"42"}]]}"#,
+    )?
+}
+
+test "a color needs a button to go on" {
+    let failed = try {
+        let _ = ReplyBoard.new().paint("danger")?
+        false
+    } catch {
+        NoButtonYet { .. } => true
+    }
+    assert failed
+}

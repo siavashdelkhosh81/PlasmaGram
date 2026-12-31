@@ -1,0 +1,91 @@
+namespace plasmagram
+
+// The signatures below were made with Python's hmac module, not with the code under test.
+
+priv const TOKEN: str = "12345:test-token"
+priv const APP_DATA: str = r#"query_id=AAH&user=%7B%22id%22%3A7%2C%22first_name%22%3A%22Ann%20%26%20%C3%9C%22%2C%22username%22%3A%22ann%22%2C%22language_code%22%3A%22en%22%2C%22allows_write_to_pm%22%3Atrue%2C%22photo_url%22%3A%22https%3A%5C%2F%5C%2Ft.me%5C%2Fa.svg%22%7D&auth_date=1000&start_param=ref_7&signature=abc-_&hash=dba97d3863e9f8803046bd62c43cc5ccf40d46f1091de9a83d9ed04408defe25"#
+priv const APP_WITHOUT_USER: str = r#"auth_date=1000&hash=fc54726d215eb7b002b76144e7ae7212d52a84ed480e94f5aff181b65f799dc3"#
+priv const APP_WITH_BAD_USER: str = r#"auth_date=1000&user=%7B&hash=9db408a79be32b487b41f4826ca8675c5306ac9662947e28aa9ab53c562fc968"#
+priv const APP_WITHOUT_DATE: str = r#"query_id=AAH&hash=c842f098835c6965396d4801da15d700d46d35f41c001175cb97b63df49d78e6"#
+priv const APP_WITH_TWO_DATES: str = r#"auth_date=1000&auth_date=1000&hash=0d4b432e2ec528ca879357c2e7155f17151ebc57ed724f2476e3e76f8aed1f73"#
+priv const WIDGET_DATA: str = r#"id=7&first_name=Ann%20%C3%9C&username=ann&photo_url=https%3A%2F%2Ft.me%2Fa.jpg&auth_date=1000&hash=67c1de98b4260bb11467e11b61326dc9ceb074783d01350cf815170a73f8712c"#
+priv const WIDGET_WITHOUT_ID: str = r#"auth_date=1000&hash=3f8775147cd711a699cd5b205f0d8425fc683f07d675932f542da7cd28dc73c5"#
+
+/// Checks the data at this many seconds after 1970, allowing an age of 100 seconds.
+priv fn check_app(data: str, token: str, now: i64) -> Result<WebAppLogin, BadLogin> {
+    provide { std.sys.Clock.Test } {
+        std.sys.Clock.Test.advance(std.time.seconds(now))
+        try WebAppLogin.check(data, token, std.time.seconds(100))
+    }
+}
+
+priv fn check_widget(data: str, token: str, now: i64) -> Result<WidgetLogin, BadLogin> {
+    provide { std.sys.Clock.Test } {
+        std.sys.Clock.Test.advance(std.time.seconds(now))
+        try WidgetLogin.check(data, token, std.time.seconds(100))
+    }
+}
+
+test "data from a Web App says who the user is" {
+    let .Ok(login) = check_app(APP_DATA, TOKEN, 1050) else { return assert false }
+    let user = must(login.user.clone())?
+    assert user.id == 7
+    assert user.first_name == "Ann & Ü"
+    assert login.query_id == .Some("AAH")
+    assert login.start_param == .Some("ref_7")
+    assert login.auth_date == 1000
+    assert login.fields.len() == 5
+}
+
+test "a Web App may come without a user" {
+    let .Ok(login) = check_app(APP_WITHOUT_USER, TOKEN, 1000) else { return assert false }
+    assert login.user == .None
+}
+
+test "made up or changed Web App data is refused" {
+    let changed = [
+        APP_DATA.replace("%22id%22%3A7", "%22id%22%3A8"),
+        "$APP_DATA&extra=1",
+        APP_DATA.replace("query_id=AAH&", ""),
+        APP_DATA.split("&hash=")[0].clone(),
+        "${APP_DATA.split("&hash=")[0]}&hash=",
+        "${APP_DATA.split("&hash=")[0]}&hash=zz",
+        "${APP_DATA.split("&hash=")[0]}&hash=${"0".repeat(64)}",
+        "$APP_DATA&hash=${"0".repeat(64)}",
+        APP_WITH_TWO_DATES,
+        "%zz=1",
+        "",
+    ]
+    for data in changed { assert check_app(data, TOKEN, 1000) == .Err(.Forged) }
+    assert check_app(APP_DATA, "12345:other-token", 1000) == .Err(.Forged)
+    // Data for the widget is signed with another key.
+    assert check_app(WIDGET_DATA, TOKEN, 1000) == .Err(.Forged)
+}
+
+test "old Web App data is refused" {
+    assert check_app(APP_DATA, TOKEN, 1100).is_ok()
+    assert check_app(APP_DATA, TOKEN, 1101) == .Err(.TooOld)
+}
+
+test "signed Web App data that makes no sense is refused" {
+    assert check_app(APP_WITH_BAD_USER, TOKEN, 1000) == .Err(.Unreadable)
+    assert check_app(APP_WITHOUT_DATE, TOKEN, 1000) == .Err(.Unreadable)
+}
+
+test "data from the Login Widget says who the user is" {
+    let expected = WidgetLogin {
+        id: 7,
+        first_name: "Ann Ü",
+        username: .Some("ann"),
+        photo_url: .Some("https://t.me/a.jpg"),
+        auth_date: 1000,
+    }
+    assert check_widget(WIDGET_DATA, TOKEN, 1050) == .Ok(expected)
+}
+
+test "bad data from the Login Widget is refused" {
+    assert check_widget(WIDGET_DATA.replace("id=7", "id=8"), TOKEN, 1000) == .Err(.Forged)
+    assert check_widget(APP_DATA, TOKEN, 1000) == .Err(.Forged)
+    assert check_widget(WIDGET_DATA, TOKEN, 1101) == .Err(.TooOld)
+    assert check_widget(WIDGET_WITHOUT_ID, TOKEN, 1000) == .Err(.Unreadable)
+}

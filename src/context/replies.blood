@@ -1,0 +1,56 @@
+namespace plasmagram
+
+// Short ways to answer a message in the chat that it came from.
+
+/// Sends a text to the chat of this message, and to the same topic if the chat has topics.
+pub fn Message.say(message: Message, text: str) -> Message needs { Telegram } fails { CallFailed } {
+    message.say_with(text, SendMessageOptions {})?
+}
+
+/// Like `Message.say`, with options. What you set in them wins.
+pub fn Message.say_with(
+    message: Message,
+    text: str,
+    options: SendMessageOptions,
+) -> Message needs { Telegram } fails { CallFailed } {
+    Telegram.send_message_with(.Num(message.chat.id), text, message.same_place(options))?
+}
+
+/// Sends a text as a reply, so that the app shows this message above it. The text is sent even if
+/// this message is gone by then.
+pub fn Message.reply(message: Message, text: str) -> Message needs { Telegram } fails { CallFailed } {
+    message.reply_with(text, SendMessageOptions {})?
+}
+
+/// Like `Message.reply`, with options. What you set in them wins.
+pub fn Message.reply_with(
+    message: Message,
+    text: str,
+    options: SendMessageOptions,
+) -> Message needs { Telegram } fails { CallFailed } {
+    let filled = options.clone()
+    if filled.reply_parameters.is_none() {
+        filled.reply_parameters = .Some(ReplyParameters {
+            message_id: .Some(message.message_id),
+            allow_sending_without_reply: .Some(true),
+        })
+    }
+    message.say_with(text, filled)?
+}
+
+/// The options, filled in so that the message goes where this one is: to the same topic, and
+/// through the same business account.
+priv fn Message.same_place(message: Message, options: SendMessageOptions) -> SendMessageOptions {
+    let filled = options.clone()
+    if filled.business_connection_id.is_none() {
+        filled.business_connection_id = message.business_connection_id.clone()
+    }
+    // Replies in groups without topics have a thread id too, which Telegram does not take back.
+    if filled.message_thread_id.is_none() && message.is_topic_message == .Some(true) {
+        filled.message_thread_id = message.message_thread_id
+    }
+    if filled.direct_messages_topic_id.is_none() && message.direct_messages_topic is .Some(topic) {
+        filled.direct_messages_topic_id = .Some(topic.topic_id)
+    }
+    filled
+}

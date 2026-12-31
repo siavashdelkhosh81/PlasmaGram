@@ -1,0 +1,69 @@
+namespace plasmagram
+
+/// Describes the position of a rectangle area on a story media or a TON wallet card.
+@derive(std.Json, Eq, Show, Copy)
+pub struct AreaPosition {
+    /// The abscissa of the area's center, as a percentage of the media or the card width
+    pub x_percentage: f64 = 0.0
+    /// The ordinate of the area's center, as a percentage of the media or the card height
+    pub y_percentage: f64 = 0.0
+    /// The width of the area's rectangle, as a percentage of the media or the card width
+    pub width_percentage: f64 = 0.0
+    /// The height of the area's rectangle, as a percentage of the media or the card height
+    pub height_percentage: f64 = 0.0
+    /// The clockwise rotation angle of the rectangle, in degrees; 0-360
+    pub rotation_angle: f64 = 0.0
+    /// The radius of the rectangle corner rounding, as a percentage of the media or the card width
+    pub corner_radius_percentage: f64 = 0.0
+}
+
+/// Describes the physical address of a location.
+@derive(std.Json, Eq, Show)
+pub struct LocationAddress {
+    /// The two-letter ISO 3166-1 alpha-2 country code of the country where the location is located
+    pub country_code: str = ""
+    /// State of the location
+    @std.Json(omit_empty) pub state: Option<str> = .None
+    /// City of the location
+    @std.Json(omit_empty) pub city: Option<str> = .None
+    /// Street address of the location
+    @std.Json(omit_empty) pub street: Option<str> = .None
+}
+
+/// Describes the type of a clickable area on a story.
+@derive(std.Json, Eq, Show)
+pub struct StoryAreaType {
+    /// Type of the area, always “location”
+    pub type: str = ""
+    /// Location latitude in degrees
+    @std.Json(omit_empty) pub latitude: Option<f64> = .None
+    /// Location longitude in degrees
+    @std.Json(omit_empty) pub longitude: Option<f64> = .None
+    /// Address of the location
+    @std.Json(omit_empty) pub address: Option<LocationAddress> = .None
+    /// Type of the reaction
+    @std.Json(omit_empty) pub reaction_type: Option<ReactionType> = .None
+    /// Pass True if the reaction area has a dark background
+    @std.Json(omit_empty) pub is_dark: Option<bool> = .None
+    /// Pass True if reaction area corner is flipped
+    @std.Json(omit_empty) pub is_flipped: Option<bool> = .None
+    /// HTTP or tg:// URL to be opened when the area is clicked
+    @std.Json(omit_empty) pub url: Option<str> = .None
+    /// Temperature, in degree Celsius
+    @std.Json(omit_empty) pub temperature: Option<f64> = .None
+    /// Emoji representing the weather
+    @std.Json(omit_empty) pub emoji: Option<str> = .None
+    /// A color of the area background in the ARGB format
+    @std.Json(omit_empty) pub background_color: Option<i64> = .None
+    /// Unique name of the gift
+    @std.Json(omit_empty) pub name: Option<str> = .None
+}
+
+/// Describes a clickable area on a story media.
+@derive(std.Json, Eq, Show)
+pub struct StoryArea {
+    /// Position of the area
+    pub position: AreaPosition = AreaPosition {}
+    /// Type of the area
+    pub type: StoryAreaType = StoryAreaType {}
+}

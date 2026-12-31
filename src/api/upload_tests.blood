@@ -1,0 +1,111 @@
+namespace plasmagram
+
+test "a file from bytes takes the name it is given" {
+    let unnamed = Upload.from_bytes(b"ABC")
+    assert unnamed.file_name == .None
+    let named = Upload.from_bytes(b"ABC").with_file_name("letters.txt")
+    assert named.file_name == .Some("letters.txt")
+    assert named != unnamed
+}
+
+test "a file is named after its path or URL" {
+    assert Upload.from_path("/tmp/file.txt").file_name == .Some("file.txt")
+    assert Upload.from_pieces([]).file_name == .None
+    assert Upload.from_url("https://example.com/file.txt").file_name == .Some("file.txt")
+    assert Upload.from_url("https://example.com").file_name == .Some("example.com")
+}
+
+test "a URL given as a path gets a warning" {
+    for url in ["http://example.com", "https://example.com"] {
+        assert must(Upload.from_path(url).warning())?.contains("local file path")
+    }
+    assert Upload.from_path("/tmp/file.txt").warning() == .None
+}
+
+test "a file from bytes gives the bytes back" {
+    provide { std.sys.MemFs, http.Client.Stub(.empty()) } {
+        assert Upload.from_bytes(b"ABC").read()? == b"ABC"
+    }
+}
+
+test "a file from a path is read from disk" {
+    provide { std.sys.MemFs, http.Client.Stub(.empty()) } {
+        std.sys.Fs.make_dir_all("/tmp")?
+        std.sys.Fs.write("/tmp/file.txt", b"ABC")?
+        assert Upload.from_path("/tmp/file.txt").read()? == b"ABC"
+    }
+}
+
+test "a file from pieces gives them back in one" {
+    provide { std.sys.MemFs, http.Client.Stub(.empty()) } {
+        assert Upload.from_pieces([b"AB", b"CD"]).read()? == b"ABCD"
+    }
+}
+
+test "a file from a URL is downloaded" {
+    provide { std.sys.MemFs, http.Client.Stub(site_with(200, "ABC")) } {
+        assert Upload.from_url("https://example.com").read()? == b"ABC"
+    }
+}
+
+test "a file from a response holds its body" {
+    provide { std.sys.MemFs, http.Client.Stub(.empty()) } {
+        let response = http.ClientResponse { status: 200, body: b"ABC" }
+        assert Upload.from_response(move response)?.read()? == b"ABC"
+    }
+}
+
+test "a file can hold what a function makes" {
+    provide { std.sys.MemFs, http.Client.Stub(.empty()) } {
+        assert make_file().read()? == b"ABCD"
+    }
+}
+
+priv fn make_file() -> Upload { Upload.from_pieces([b"AB", b"CD"]) }
+
+test "a download without content fails" {
+    assert download_failure(200, "")?.contains("no response body from 'https://example.com'")
+}
+
+test "a download that ends in an error page fails" {
+    for status in [300u16, 404, 599] {
+        assert download_failure(status, "error page")?.contains("HTTP status $status from 'https://example.com'")
+    }
+}
+
+test "a download works with every good status" {
+    provide { std.sys.MemFs, http.Client.Stub(site_with(299, "ABC")) } {
+        assert Upload.from_url("https://example.com").read()? == b"ABC"
+    }
+}
+
+test "an error page is not taken as a file" {
+    let response = http.ClientResponse { status: 404, body: b"error page" }
+    let .Err(e) = try { Upload.from_response(move response)? } else { return assert false }
+    assert "$e".contains("HTTP status 404")
+}
+
+test "a failed download never shows the bot token" {
+    provide { std.sys.MemFs, http.Client.Stub(.empty()) } {
+        let file = Upload.from_url("https://api.telegram.org/file/bot12:secret/photo.jpg")
+        let .Err(e) = try { file.read()? } else { return assert false }
+        assert !"$e".contains("secret")
+    }
+}
+
+/// A web server that gives every request the same answer.
+priv fn site_with(status: u16, body: str) -> http.ClientStubConfig {
+    http.ClientStubConfig.empty().with_default_reply(.Ok { status, body: std.bytes.of_str(body) })
+}
+
+/// What reading a file from a URL fails with when the server gives this answer.
+priv fn download_failure(status: u16, body: str) -> str fails { Missing } {
+    provide { std.sys.MemFs, http.Client.Stub(site_with(status, body)) } {
+        let result = try { Upload.from_url("https://example.com").read()? }
+        assert http.ClientStubCtrl.open_body_count() == 0
+        match result {
+            .Ok(_) => fail Missing {},
+            .Err(e) => "$e",
+        }
+    }
+}

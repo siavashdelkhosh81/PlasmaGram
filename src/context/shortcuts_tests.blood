@@ -1,0 +1,234 @@
+namespace plasmagram
+
+/// What the shortcuts must give for one update. Every id in the updates below is different, so that a
+/// shortcut that looks in the wrong place is caught.
+priv struct Expected {
+    chat: Option<i64> = .None
+    message: Option<i64> = .None
+    sender: Option<i64> = .None
+    sender_chat: Option<i64> = .None
+    inline: Option<str> = .None
+    business: Option<str> = .None
+}
+
+priv fn assert_shortcuts(update: str, expected: Expected) fails { std.json.Bad } {
+    let event = event_of(std.json.decode<Update>(update)?)
+    assert event.any_chat_id() == expected.chat
+    assert event.any_message_id() == expected.message
+    let sender: Option<i64> = if event.sender() is .Some(user) { .Some(user.id) } else { .None }
+    assert sender == expected.sender
+    let sender_chat: Option<i64> = if event.sender_chat() is .Some(chat) { .Some(chat.id) } else { .None }
+    assert sender_chat == expected.sender_chat
+    assert event.any_inline_message_id() == expected.inline
+    assert event.any_business_connection_id() == expected.business
+}
+
+test "shortcuts find the right ids: message" {
+    assert_shortcuts(
+        r#"{"update_id":1,"message":{"message_id":10,"date":1,"chat":{"id":20,"type":"private"},"from":{"id":30,"is_bot":false,"first_name":"U"},"sender_chat":{"id":40,"type":"private"},"business_connection_id":"biz"}}"#,
+        Expected { chat: .Some(20), message: .Some(10), sender: .Some(30), sender_chat: .Some(40), business: .Some("biz") },
+    )?
+}
+
+test "shortcuts find the right ids: edited message" {
+    assert_shortcuts(
+        r#"{"update_id":1,"edited_message":{"message_id":10,"date":1,"chat":{"id":20,"type":"private"},"from":{"id":30,"is_bot":false,"first_name":"U"},"sender_chat":{"id":40,"type":"private"},"business_connection_id":"biz"}}"#,
+        Expected { chat: .Some(20), message: .Some(10), sender: .Some(30), sender_chat: .Some(40), business: .Some("biz") },
+    )?
+}
+
+test "shortcuts find the right ids: channel post" {
+    assert_shortcuts(
+        r#"{"update_id":1,"channel_post":{"message_id":10,"date":1,"chat":{"id":20,"type":"private"},"from":{"id":30,"is_bot":false,"first_name":"U"},"sender_chat":{"id":40,"type":"private"},"business_connection_id":"biz"}}"#,
+        Expected { chat: .Some(20), message: .Some(10), sender: .Some(30), sender_chat: .Some(40), business: .Some("biz") },
+    )?
+}
+
+test "shortcuts find the right ids: edited channel post" {
+    assert_shortcuts(
+        r#"{"update_id":1,"edited_channel_post":{"message_id":10,"date":1,"chat":{"id":20,"type":"private"},"from":{"id":30,"is_bot":false,"first_name":"U"},"sender_chat":{"id":40,"type":"private"},"business_connection_id":"biz"}}"#,
+        Expected { chat: .Some(20), message: .Some(10), sender: .Some(30), sender_chat: .Some(40), business: .Some("biz") },
+    )?
+}
+
+test "shortcuts find the right ids: business message" {
+    assert_shortcuts(
+        r#"{"update_id":1,"business_message":{"message_id":10,"date":1,"chat":{"id":20,"type":"private"},"from":{"id":30,"is_bot":false,"first_name":"U"},"sender_chat":{"id":40,"type":"private"},"business_connection_id":"biz"}}"#,
+        Expected { chat: .Some(20), message: .Some(10), sender: .Some(30), sender_chat: .Some(40), business: .Some("biz") },
+    )?
+}
+
+test "shortcuts find the right ids: edited business message" {
+    assert_shortcuts(
+        r#"{"update_id":1,"edited_business_message":{"message_id":10,"date":1,"chat":{"id":20,"type":"private"},"from":{"id":30,"is_bot":false,"first_name":"U"},"sender_chat":{"id":40,"type":"private"},"business_connection_id":"biz"}}"#,
+        Expected { chat: .Some(20), message: .Some(10), sender: .Some(30), sender_chat: .Some(40), business: .Some("biz") },
+    )?
+}
+
+test "shortcuts find the right ids: guest message" {
+    assert_shortcuts(
+        r#"{"update_id":1,"guest_message":{"message_id":10,"date":1,"chat":{"id":20,"type":"private"},"from":{"id":30,"is_bot":false,"first_name":"U"},"sender_chat":{"id":40,"type":"private"},"business_connection_id":"biz"}}"#,
+        Expected { chat: .Some(20), message: .Some(10), sender: .Some(30), sender_chat: .Some(40), business: .Some("biz") },
+    )?
+}
+
+test "shortcuts find the right ids: callback query" {
+    assert_shortcuts(
+        r#"{"update_id":1,"callback_query":{"id":"q","chat_instance":"c","from":{"id":31,"is_bot":false,"first_name":"U"},"message":{"message_id":10,"date":1,"chat":{"id":20,"type":"private"},"from":{"id":30,"is_bot":false,"first_name":"U"},"sender_chat":{"id":40,"type":"private"},"business_connection_id":"biz"}}}"#,
+        Expected { chat: .Some(20), message: .Some(10), sender: .Some(31), sender_chat: .Some(40), business: .Some("biz") },
+    )?
+}
+
+test "shortcuts find the right ids: callback query in an inline message" {
+    assert_shortcuts(
+        r#"{"update_id":1,"callback_query":{"id":"q","chat_instance":"c","from":{"id":31,"is_bot":false,"first_name":"U"},"inline_message_id":"in"}}"#,
+        Expected { sender: .Some(31), inline: .Some("in") },
+    )?
+}
+
+test "shortcuts find the right ids: widget query" {
+    assert_shortcuts(
+        r#"{"update_id":1,"widget_query":{"id":"q","from":{"id":31,"is_bot":false,"first_name":"U"},"chat":{"id":21,"type":"private"},"message_id":11,"inline_message_id":"in"}}"#,
+        Expected { chat: .Some(21), message: .Some(11), sender: .Some(31), inline: .Some("in") },
+    )?
+}
+
+test "shortcuts find the right ids: shared widget query" {
+    assert_shortcuts(
+        r#"{"update_id":1,"shared_widget_query":{"id":"q","from":{"id":31,"is_bot":false,"first_name":"U"}}}"#,
+        Expected { sender: .Some(31) },
+    )?
+}
+
+test "shortcuts find the right ids: business connection" {
+    assert_shortcuts(
+        r#"{"update_id":1,"business_connection":{"id":"biz","user":{"id":31,"is_bot":false,"first_name":"U"},"user_chat_id":22,"date":1,"is_enabled":true}}"#,
+        Expected { chat: .Some(22), sender: .Some(31), business: .Some("biz") },
+    )?
+}
+
+test "shortcuts find the right ids: deleted business messages" {
+    assert_shortcuts(
+        r#"{"update_id":1,"deleted_business_messages":{"business_connection_id":"biz","chat":{"id":21,"type":"private"},"message_ids":[1]}}"#,
+        Expected { chat: .Some(21), business: .Some("biz") },
+    )?
+}
+
+test "shortcuts find the right ids: message reaction" {
+    assert_shortcuts(
+        r#"{"update_id":1,"message_reaction":{"chat":{"id":21,"type":"private"},"message_id":11,"user":{"id":31,"is_bot":false,"first_name":"U"},"date":1,"old_reaction":[],"new_reaction":[]}}"#,
+        Expected { chat: .Some(21), message: .Some(11), sender: .Some(31) },
+    )?
+}
+
+test "shortcuts find the right ids: message reaction count" {
+    assert_shortcuts(
+        r#"{"update_id":1,"message_reaction_count":{"chat":{"id":21,"type":"private"},"message_id":11,"date":1,"reactions":[]}}"#,
+        Expected { chat: .Some(21), message: .Some(11) },
+    )?
+}
+
+test "shortcuts find the right ids: inline query" {
+    assert_shortcuts(
+        r#"{"update_id":1,"inline_query":{"id":"q","from":{"id":31,"is_bot":false,"first_name":"U"},"query":"","offset":""}}"#,
+        Expected { sender: .Some(31) },
+    )?
+}
+
+test "shortcuts find the right ids: chosen inline result" {
+    assert_shortcuts(
+        r#"{"update_id":1,"chosen_inline_result":{"result_id":"r","from":{"id":31,"is_bot":false,"first_name":"U"},"query":"","inline_message_id":"in"}}"#,
+        Expected { sender: .Some(31), inline: .Some("in") },
+    )?
+}
+
+test "shortcuts find the right ids: shipping query" {
+    assert_shortcuts(
+        r#"{"update_id":1,"shipping_query":{"id":"q","from":{"id":31,"is_bot":false,"first_name":"U"},"invoice_payload":"p"}}"#,
+        Expected { sender: .Some(31) },
+    )?
+}
+
+test "shortcuts find the right ids: pre checkout query" {
+    assert_shortcuts(
+        r#"{"update_id":1,"pre_checkout_query":{"id":"q","from":{"id":31,"is_bot":false,"first_name":"U"},"currency":"XTR","total_amount":1,"invoice_payload":"p"}}"#,
+        Expected { sender: .Some(31) },
+    )?
+}
+
+test "shortcuts find the right ids: purchased paid media" {
+    assert_shortcuts(
+        r#"{"update_id":1,"purchased_paid_media":{"from":{"id":31,"is_bot":false,"first_name":"U"},"paid_media_payload":"p"}}"#,
+        Expected { sender: .Some(31) },
+    )?
+}
+
+test "shortcuts find the right ids: poll" {
+    assert_shortcuts(
+        r#"{"update_id":1,"poll":{"id":"p"}}"#,
+        Expected {},
+    )?
+}
+
+test "shortcuts find the right ids: poll answer" {
+    assert_shortcuts(
+        r#"{"update_id":1,"poll_answer":{"poll_id":"p","user":{"id":31,"is_bot":false,"first_name":"U"},"option_ids":[0]}}"#,
+        Expected { sender: .Some(31) },
+    )?
+}
+
+test "shortcuts find the right ids: my chat member" {
+    assert_shortcuts(
+        r#"{"update_id":1,"my_chat_member":{"chat":{"id":21,"type":"private"},"from":{"id":31,"is_bot":false,"first_name":"U"},"date":1,"old_chat_member":{"status":"left","user":{"id":32,"is_bot":false,"first_name":"U"}},"new_chat_member":{"status":"member","user":{"id":32,"is_bot":false,"first_name":"U"}}}}"#,
+        Expected { chat: .Some(21), sender: .Some(31) },
+    )?
+}
+
+test "shortcuts find the right ids: chat member" {
+    assert_shortcuts(
+        r#"{"update_id":1,"chat_member":{"chat":{"id":21,"type":"private"},"from":{"id":31,"is_bot":false,"first_name":"U"},"date":1,"old_chat_member":{"status":"left","user":{"id":32,"is_bot":false,"first_name":"U"}},"new_chat_member":{"status":"member","user":{"id":32,"is_bot":false,"first_name":"U"}}}}"#,
+        Expected { chat: .Some(21), sender: .Some(31) },
+    )?
+}
+
+test "shortcuts find the right ids: chat join request" {
+    assert_shortcuts(
+        r#"{"update_id":1,"chat_join_request":{"chat":{"id":21,"type":"private"},"from":{"id":31,"is_bot":false,"first_name":"U"},"user_chat_id":23,"date":1}}"#,
+        Expected { chat: .Some(21), sender: .Some(31) },
+    )?
+}
+
+test "shortcuts find the right ids: chat boost" {
+    assert_shortcuts(
+        r#"{"update_id":1,"chat_boost":{"chat":{"id":21,"type":"private"},"boost":{"boost_id":"b","add_date":1,"expiration_date":2,"source":{"source":"premium","user":{"id":31,"is_bot":false,"first_name":"U"}}}}}"#,
+        Expected { chat: .Some(21), sender: .Some(31) },
+    )?
+}
+
+test "shortcuts find the right ids: removed chat boost" {
+    assert_shortcuts(
+        r#"{"update_id":1,"removed_chat_boost":{"chat":{"id":21,"type":"private"},"boost_id":"b","remove_date":1,"source":{"source":"premium","user":{"id":31,"is_bot":false,"first_name":"U"}}}}"#,
+        Expected { chat: .Some(21), sender: .Some(31) },
+    )?
+}
+
+test "shortcuts find the right ids: managed bot" {
+    assert_shortcuts(
+        r#"{"update_id":1,"managed_bot":{"user":{"id":31,"is_bot":false,"first_name":"U"},"bot":{"id":32,"is_bot":false,"first_name":"U"}}}"#,
+        Expected { sender: .Some(31) },
+    )?
+}
+
+test "shortcuts find the right ids: subscription" {
+    assert_shortcuts(
+        r#"{"update_id":1,"subscription":{"user":{"id":31,"is_bot":false,"first_name":"U"},"invoice_payload":"p","state":"active"}}"#,
+        Expected { sender: .Some(31) },
+    )?
+}
+
+test "shortcuts find the right ids: stopped message generation" {
+    assert_shortcuts(
+        r#"{"update_id":1,"stopped_message_generation":{"chat":{"id":21,"type":"private"}}}"#,
+        Expected { chat: .Some(21) },
+    )?
+}

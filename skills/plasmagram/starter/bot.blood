@@ -1,0 +1,124 @@
+namespace mybot
+
+/// What the bot remembers about one person in one chat. A new field needs a default.
+@derive(std.Json, Eq, Show)
+pub struct Notes {
+    pub items: Vec<str> = []
+}
+
+/// Every way a route can fail.
+pub enum BotFailed {
+    Call(plasmagram.CallFailed)
+    Memory(plasmagram.MemoryFailed)
+    Button(plasmagram.BadButtonData)
+}
+
+impl std.Show for BotFailed {
+    fn show(x: Self, mut s: str) {
+        match x {
+            .Call(failure) => s.push("$failure"),
+            .Memory(failure) => s.push("$failure"),
+            .Button(failure) => s.push("$failure"),
+        }
+    }
+}
+
+/// Turns the failures of `handle` into the one type that `Robot.run` takes.
+pub fn routes(mut flow: plasmagram.Flow) -> Result<(), BotFailed> needs { plasmagram.Telegram, plasmagram.Shelf } {
+    try {
+        handle(mut flow)?
+        .Ok(())
+    } catch {
+        plasmagram.CallFailed.Refused(refused) => .Err(.Call(.Refused(refused.clone()))),
+        plasmagram.CallFailed.Unreachable(lost) => .Err(.Call(.Unreachable(lost.clone()))),
+        plasmagram.MemoryFailed.NoKey => .Err(.Memory(.NoKey)),
+        plasmagram.MemoryFailed.Shelf(failed) => .Err(.Memory(.Shelf(failed.clone()))),
+        plasmagram.BadButtonData.TooLong(bytes) => .Err(.Button(.TooLong(bytes))),
+        plasmagram.BadButtonData.BadPart(part) => .Err(.Button(.BadPart(part.clone()))),
+    }
+}
+
+/// Runs once for every update, from top to bottom. The first route that fits wins.
+fn handle(mut flow: plasmagram.Flow) needs { plasmagram.Telegram, plasmagram.Shelf } fails {
+    plasmagram.CallFailed,
+    plasmagram.MemoryFailed,
+    plasmagram.BadButtonData,
+} {
+    // Channel posts and the like have no sender. This bot leaves them alone.
+    let .Some(chat_id) = flow.event.any_chat_id() else { return }
+    let .Some(user) = flow.event.sender() else { return }
+    let chat = plasmagram.ChatId.Num(chat_id)
+
+    flow.on_command(["start", "help"]) { _, hit =>
+        let _ = hit.message.say("Send me a text and I will keep it. /list shows what I have.")?
+    }?
+
+    // All routes in here can read and change the notes of this person.
+    let options = plasmagram.MemoryOptions<Notes> { key: .Custom(.Some("$chat_id:${user.id}")), prefix: "notes:" }
+    flow.remember<Notes>(options) { mut flow, memory =>
+        let notes = memory.get()? ?? Notes {}
+
+        flow.on_command(["list"]) { _, hit =>
+            let options = plasmagram.SendMessageOptions { reply_markup: .Some(.Inline(delete_buttons(notes)?)) }
+            let _ = hit.message.say_with(list_text(notes), options)?
+        }?
+
+        flow.on_data("delete", 1) { _, hit =>
+            stop_spinner(hit.query)
+            let left = without(notes, hit.values[0])
+            let _ = plasmagram.Telegram.send_message(chat, list_text(left))?
+            memory.set(left)?
+        }?
+
+        flow.on_text(plasmagram.Pattern.any()) { _, hit =>
+            // A photo with a caption gets here too. It has no text.
+            let .Some(text) = hit.message.text else { return }
+            if text.starts_with("/") {
+                let _ = hit.message.say("I do not know this command. Send /help.")?
+                return
+            }
+            let more = notes.clone()
+            more.items.push(text.clone())
+            memory.set(more)?
+            let _ = hit.message.reply("Kept.")?
+        }?
+
+        // Whatever no route above took, such as a photo. Put a last resort in `flow.handle` like
+        // this. Code outside of a route runs for every update, also after a route that fitted.
+        flow.handle { _ => () }
+    }?
+}
+
+/// Every press needs an answer, or Telegram shows a spinner. Telegram refuses to answer an old
+/// press. That does no harm, so it must not stop the handler.
+fn stop_spinner(query: plasmagram.CallbackQuery) needs { plasmagram.Telegram } {
+    if (try plasmagram.Telegram.answer_callback_query(query.id)).is_err() { return }
+}
+
+// Plain functions hold the logic. They need no Telegram, so they are easy to test.
+
+pub fn list_text(notes: Notes) -> str {
+    if notes.items.is_empty() { return "I have nothing yet." }
+    let text = "I have:"
+    for i in 0..notes.items.len() { text.push("\n${i + 1}. ${notes.items[i]}") }
+    text
+}
+
+/// One button for each note. The number in it comes back in `hit.values`.
+fn delete_buttons(notes: Notes) -> plasmagram.InlineKeyboardMarkup fails { plasmagram.BadButtonData } {
+    let board = plasmagram.ButtonBoard.new()
+    for i in 0..notes.items.len() {
+        board = board.callback("Delete ${i + 1}", plasmagram.button_data("delete", ["$i"])?).next_row()
+    }
+    board.markup.clone()
+}
+
+/// The notes without the one at this position. Old buttons can hold a position that is gone.
+pub fn without(notes: Notes, position: str) -> Notes {
+    let at = (try position.parse_u64()).ok()
+    let left = Notes {}
+    for i in 0..notes.items.len() {
+        if at != .Some(i) { left.items.push(notes.items[i].clone()) }
+    }
+    left
+}

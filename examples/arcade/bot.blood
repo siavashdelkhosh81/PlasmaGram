@@ -1,0 +1,214 @@
+namespace arcade
+
+// The routes: what the arcade does with each update.
+
+@derive(std.Json, Copy, Eq, Show)
+pub struct Score {
+    pub won: u64 = 0
+    pub lost: u64 = 0
+    pub drawn: u64 = 0
+}
+
+pub enum ArcadeFailed {
+    Call(plasmagram.CallFailed)
+    Memory(plasmagram.MemoryFailed)
+    BadRoute
+}
+
+impl std.Show for ArcadeFailed {
+    fn show(x: Self, mut s: str) {
+        match x {
+            .Call(failure) => s.push("$failure"),
+            .Memory(failure) => s.push("$failure"),
+            .BadRoute => s.push("a route is written wrongly"),
+        }
+    }
+}
+
+/// What an update asks for. The routes only choose; `act` does it.
+priv enum Action {
+    Ignore
+    Menu
+    NewGame
+    Roll(str)
+    Score
+    Move(str)
+    Cheer
+}
+
+pub fn routes(mut flow: plasmagram.Flow) -> Result<(), ArcadeFailed> needs { plasmagram.Telegram, plasmagram.Shelf } {
+    let .Some(id) = flow.event.any_chat_id() else { return .Ok(()) }
+    let chat = plasmagram.ChatId.Num(id)
+    let action: Action = try { choose(mut flow)? } catch {
+        plasmagram.BadPattern { .. } => return .Err(.BadRoute),
+    }
+    try {
+        stop_spinner(flow.event, action)?
+        act(mut flow, chat, action)?
+        .Ok(())
+    } catch {
+        plasmagram.CallFailed.Refused(refused) => .Err(.Call(.Refused(refused.clone()))),
+        plasmagram.CallFailed.Unreachable(lost) => .Err(.Call(.Unreachable(lost.clone()))),
+        plasmagram.MemoryFailed.NoKey => .Err(.Memory(.NoKey)),
+        plasmagram.MemoryFailed.Shelf(shelf) => .Err(.Memory(.Shelf(shelf.clone()))),
+    }
+}
+
+priv fn choose(mut flow: plasmagram.Flow) -> Action fails { plasmagram.BadPattern } {
+    let action: Action = .Ignore
+    flow.on_command(["start", "help"]) { _, _ => action = .Menu }
+    flow.on_command(["play"]) { _, _ => action = .NewGame }
+    flow.on_command(["dice"]) { _, _ => action = .Roll("🎲") }
+    flow.on_command(["darts"]) { _, _ => action = .Roll("🎯") }
+    flow.on_command(["score"]) { _, _ => action = .Score }
+
+    flow.on_button(plasmagram.Pattern.exact("menu:play")) { _, _ => action = .NewGame }
+    flow.on_button(plasmagram.Pattern.exact("menu:dice")) { _, _ => action = .Roll("🎲") }
+    flow.on_button(plasmagram.Pattern.exact("menu:darts")) { _, _ => action = .Roll("🎯") }
+    flow.on_button(plasmagram.Pattern.exact("menu:score")) { _, _ => action = .Score }
+    let moves = plasmagram.Pattern.regex("^t:[XO.]{9}:[0-8]$")?
+    flow.on_button(moves) { _, hit => action = .Move(hit.data.clone()) }
+
+    flow.on_text(plasmagram.Pattern.any()) { _, _ => action = .Cheer }
+    action
+}
+
+/// Telegram shows a spinner on a pressed button until the press is answered.
+priv fn stop_spinner(event: plasmagram.Event, action: Action) needs { plasmagram.Telegram } fails {
+    plasmagram.CallFailed,
+} {
+    let .Some(query) = event.callback_query() else { return }
+    let options = plasmagram.AnswerCallbackQueryOptions {}
+    if action is .Move(data) {
+        if cell(board_of(data), square_of(data)) != "." { options.text = .Some("That square is taken") }
+    }
+    let _ = plasmagram.Telegram.answer_callback_query_with(query.id, options)?
+}
+
+priv fn act(mut flow: plasmagram.Flow, chat: plasmagram.ChatId, action: Action) needs {
+    plasmagram.Telegram,
+    plasmagram.Shelf,
+} fails { plasmagram.CallFailed, plasmagram.MemoryFailed } {
+    match action {
+        .Ignore => (),
+        .Menu => show_menu(chat)?,
+        .NewGame => new_game(chat)?,
+        .Roll(emoji) => roll(chat, emoji)?,
+        .Score => show_score(mut flow, chat)?,
+        .Move(data) => play_turn(mut flow, chat, data)?,
+        .Cheer => cheer(flow.event, chat)?,
+    }
+}
+
+priv fn show_menu(chat: plasmagram.ChatId) needs { plasmagram.Telegram } fails { plasmagram.CallFailed } {
+    let board = plasmagram.ButtonBoard.new()
+        .callback("🎮 Tic-tac-toe", "menu:play")
+        .next_row()
+        .callback("🎲 Dice", "menu:dice")
+        .callback("🎯 Darts", "menu:darts")
+        .next_row()
+        .callback("📊 My score", "menu:score")
+    let options = plasmagram.SendMessageOptions { reply_markup: .Some(.Inline(board.markup.clone())) }
+    let text = "👾 Welcome to the Blood Arcade!\nThis bot is written in Blood with PlasmaGram.\nPick a game:"
+    let _ = plasmagram.Telegram.send_message_with(chat, text, options)?
+}
+
+priv fn roll(chat: plasmagram.ChatId, emoji: str) needs { plasmagram.Telegram } fails { plasmagram.CallFailed } {
+    let _ = plasmagram.Telegram.send_dice(chat, emoji)?
+}
+
+priv fn keyboard(board: str) -> plasmagram.InlineKeyboardMarkup {
+    let buttons = plasmagram.ButtonBoard.new()
+    for at in 0..9u64 {
+        let label = match cell(board, at) {
+            "X" => "❌",
+            "O" => "⭕",
+            _ => "·",
+        }
+        // A finished board takes no more moves.
+        let data = if ending(board) == .Playing { "t:$board:$at" } else { "over" }
+        buttons = buttons.callback(label, data)
+        if at == 2 || at == 5 { buttons = buttons.next_row() }
+    }
+    if ending(board) != .Playing {
+        buttons = buttons.next_row().callback("🔁 Play again", "menu:play")
+    }
+    buttons.markup.clone()
+}
+
+priv fn headline(end: Ending) -> str {
+    match end {
+        .Playing => "Your turn. You are ❌.",
+        .Won => "🏆 You win!",
+        .Lost => "🤖 I win!",
+        .Draw => "🤝 A draw.",
+    }
+}
+
+priv fn new_game(chat: plasmagram.ChatId) needs { plasmagram.Telegram } fails { plasmagram.CallFailed } {
+    let options = plasmagram.SendMessageOptions { reply_markup: .Some(.Inline(keyboard(EMPTY_BOARD))) }
+    let _ = plasmagram.Telegram.send_message_with(chat, headline(.Playing), options)?
+}
+
+priv fn board_of(data: str) -> str { data[2..11].clone() }
+
+priv fn square_of(data: str) -> u64 { data.byte(12).to_u64() - 48 }
+
+/// Your move, then mine, written over the same message.
+priv fn play_turn(mut flow: plasmagram.Flow, chat: plasmagram.ChatId, data: str) needs {
+    plasmagram.Telegram,
+    plasmagram.Shelf,
+} fails { plasmagram.CallFailed, plasmagram.MemoryFailed } {
+    let board = board_of(data)
+    let at = square_of(data)
+    if cell(board, at) != "." { return }
+
+    let next = placed(board, at, "X")
+    if ending(next) == .Playing { next = reply_move(next) }
+
+    let .Some(message_id) = flow.event.any_message_id() else { return }
+    let options = plasmagram.EditMessageTextOptions { reply_markup: .Some(keyboard(next)) }
+    let _ = plasmagram.Telegram.edit_message_text_with(chat, message_id, headline(ending(next)), options)?
+    if ending(next) != .Playing { record(mut flow, ending(next))? }
+}
+
+priv fn counted(score: Score, end: Ending) -> Score {
+    Score {
+        won: score.won + if end == .Won { 1u64 } else { 0 },
+        lost: score.lost + if end == .Lost { 1u64 } else { 0 },
+        drawn: score.drawn + if end == .Draw { 1u64 } else { 0 },
+    }
+}
+
+priv fn score_options() -> plasmagram.MemoryOptions<Score> {
+    plasmagram.MemoryOptions<Score> { initial: .Some(Score {}) }
+}
+
+priv fn record(mut flow: plasmagram.Flow, end: Ending) needs { plasmagram.Shelf } fails { plasmagram.MemoryFailed } {
+    let edited: Result<(), plasmagram.MemoryFailed> = .Ok(())
+    flow.remember<Score>(score_options()) { _, memory =>
+        edited = try memory.edit({ score => counted(score, end) })
+    }?
+    edited?
+}
+
+priv fn show_score(mut flow: plasmagram.Flow, chat: plasmagram.ChatId) needs {
+    plasmagram.Telegram,
+    plasmagram.Shelf,
+} fails { plasmagram.CallFailed, plasmagram.MemoryFailed } {
+    let read: Result<Option<Score>, plasmagram.MemoryFailed> = .Ok(.None)
+    flow.remember<Score>(score_options()) { _, memory => read = try memory.get() }?
+    let score = read? ?? Score {}
+    let text = "📊 Tic-tac-toe: you ${score.won}, me ${score.lost}, draws ${score.drawn}."
+    let _ = plasmagram.Telegram.send_message(chat, text)?
+}
+
+/// Any other text gets a reaction and a nudge.
+priv fn cheer(event: plasmagram.Event, chat: plasmagram.ChatId) needs { plasmagram.Telegram } fails {
+    plasmagram.CallFailed,
+} {
+    if event.any_message_id() is .Some(message_id) {
+        let _ = plasmagram.Telegram.set_message_reaction(chat, message_id, [plasmagram.ReactionType.from_emoji("🔥")])?
+    }
+    let _ = plasmagram.Telegram.send_message(chat, "Nice one! Send /start to see the games.")?
+}

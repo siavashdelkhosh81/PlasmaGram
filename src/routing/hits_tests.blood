@@ -1,0 +1,171 @@
+namespace plasmagram
+
+// A handler gets values which are known to exist.
+// The type written on each `let` is that check here: the test compiles only if it is right.
+
+test "on_text hands over the message and what fits" {
+    let texts: Vec<str> = []
+    let _ = Flow.run(text_event("test")) { mut flow =>
+        flow.on_text(Pattern.exact("test")) { _, hit =>
+            let message: Message = hit.message
+            let found: Found = hit.found
+            let text: Option<str> = message.text
+            let caption: Option<str> = message.caption
+            assert text == .Some("test")
+            assert caption == .None
+            texts.push(found.text.clone())
+        }
+    }
+    assert texts == ["test"]
+}
+
+test "on_button hands over the query and its data" {
+    let texts: Vec<str> = []
+    let _ = Flow.run(button_event("test")) { mut flow =>
+        flow.on_button(Pattern.exact("test")) { mut flow, hit =>
+            let data: str = hit.data
+            let found: Found = hit.found
+            let holder: Option<Message> = hit.query.message
+            let chat_id: Option<i64> = flow.event.any_chat_id()
+            assert holder == .None
+            assert chat_id == .None
+            assert flow.event.message() == .None
+            assert data == found.text
+            texts.push(data.clone())
+        }
+    }
+    assert texts == ["test"]
+}
+
+test "on_command hands over the text and the arguments" {
+    let texts: Vec<str> = []
+    let _ = Flow.run(command_event("/test now", 5)) { mut flow =>
+        flow.on_command(["test"]) { _, hit =>
+            let text: str = hit.text
+            let args: str = hit.command.args
+            let message: Message = hit.message
+            assert message.text == .Some(text.clone())
+            texts.push(text.clone())
+            texts.push(args.clone())
+        }
+    }
+    assert texts == ["/test now", "now"]
+}
+
+test "on_chat hands over a private chat" { assert chat_on_route("private")? == Chat { id: 7, type: "private" } }
+
+test "on_chat hands over a group chat" { assert chat_on_route("group")? == Chat { id: 7, type: "group" } }
+
+test "on_chat hands over a supergroup chat" {
+    assert chat_on_route("supergroup")? == Chat { id: 7, type: "supergroup" }
+}
+
+test "on_chat hands over a channel" { assert chat_on_route("channel")? == Chat { id: 7, type: "channel" } }
+
+test "on_chat hands over a chat of any type it was asked for" {
+    let ids: Vec<i64> = []
+    for type in ["private", "channel", "group"] {
+        let _ = Flow.run(chat_event(type)) { mut flow =>
+            flow.on_chat(["private", "channel"]) { _, chat =>
+                let id: i64 = chat.id
+                assert chat.type == "private" || chat.type == "channel"
+                ids.push(id)
+            }
+        }
+    }
+    assert ids == [7, 7]
+}
+
+/// The chat that the handler of an `on_chat` route gets.
+priv fn chat_on_route(type: str) -> Chat fails { Missing } {
+    let found: Option<Chat> = .None
+    let _ = Flow.run(chat_event(type)) { mut flow =>
+        flow.on_chat([type.clone()]) { _, chat =>
+            let chat: Chat = chat
+            found = .Some(chat.clone())
+        }
+    }
+    must(move found)?
+}
+
+test "on_game hands over the name of the game" {
+    let names: Vec<str> = []
+    let _ = Flow.run(game_event("test")) { mut flow =>
+        flow.on_game(Pattern.exact("test")) { mut flow, hit =>
+            let name: str = hit.short_name
+            let found: Found = hit.found
+            let holder: Option<Message> = hit.query.message
+            assert holder == .None
+            assert flow.event.message() == .None
+            assert name == found.text
+            names.push(name.clone())
+        }
+    }
+    assert names == ["test"]
+}
+
+test "on_inline_query hands over the query" {
+    let texts: Vec<str> = []
+    let _ = Flow.run(inline_query_event("test")) { mut flow =>
+        flow.on_inline_query(Pattern.exact("test")) { _, hit =>
+            let query: str = hit.query.query
+            let found: Found = hit.found
+            assert query == found.text
+            texts.push(query.clone())
+        }
+    }
+    assert texts == ["test"]
+}
+
+test "on_checkout hands over the pre-checkout query" {
+    let payloads: Vec<str> = []
+    let _ = Flow.run(checkout_event("test")) { mut flow =>
+        flow.on_checkout(Pattern.exact("test")) { _, hit =>
+            let payload: str = hit.query.invoice_payload
+            let found: Found = hit.found
+            assert payload == found.text
+            payloads.push(payload.clone())
+        }
+    }
+    assert payloads == ["test"]
+}
+
+test "on_shipping hands over the shipping query" {
+    let payloads: Vec<str> = []
+    let _ = Flow.run(shipping_event("test")) { mut flow =>
+        flow.on_shipping(Pattern.exact("test")) { _, hit =>
+            let payload: str = hit.query.invoice_payload
+            let found: Found = hit.found
+            assert payload == found.text
+            payloads.push(payload.clone())
+        }
+    }
+    assert payloads == ["test"]
+}
+
+test "on_chat and on_button work inside each other" {
+    let ids: Vec<i64> = []
+    let query = CallbackQuery {
+        from: User { id: 5 },
+        data: .Some("query"),
+        message: .Some(Message { chat: Chat { type: "private" } }),
+    }
+    let event = event_of(Update { callback_query: .Some(query) })
+    let _ = Flow.run(event.clone()) { mut flow =>
+        flow.on_chat(["private"]) { mut flow, _ =>
+            flow.on_button(Pattern.exact("query")) { _, hit =>
+                let id: i64 = hit.query.from.id
+                ids.push(id)
+            }
+        }
+    }
+    let _ = Flow.run(move event) { mut flow =>
+        flow.on_button(Pattern.exact("query")) { mut flow, hit =>
+            flow.on_chat(["private"]) { _, _ =>
+                let id: i64 = hit.query.from.id
+                ids.push(id)
+            }
+        }
+    }
+    assert ids == [5, 5]
+}

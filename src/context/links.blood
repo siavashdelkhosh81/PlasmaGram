@@ -1,0 +1,38 @@
+namespace plasmagram
+
+/// A payload cannot go into a link to the bot. It takes 1 to 64 letters, digits, `_` and `-`.
+@derive(Eq, Show)
+pub enum BadStartLink {
+    BadPayload(str)
+    /// The account has no username, which the link needs.
+    NoUsername
+}
+
+/// A link that opens the bot and starts it with `payload`. The bot gets it as the arguments of the
+/// command `/start`.
+pub fn BotFullInfo.start_link(account: BotFullInfo, payload: str) -> str fails { BadStartLink } {
+    account.link_with("start", payload)?
+}
+
+/// A link that adds the bot to a group that the user picks. The bot gets `payload` there as the
+/// arguments of the command `/start`.
+pub fn BotFullInfo.group_link(account: BotFullInfo, payload: str) -> str fails { BadStartLink } {
+    account.link_with("startgroup", payload)?
+}
+
+priv fn BotFullInfo.link_with(account: BotFullInfo, kind: str, payload: str) -> str fails { BadStartLink } {
+    let username = account.username.clone() ?? fail BadStartLink.NoUsername
+    if !is_start_payload(payload) { fail BadStartLink.BadPayload(payload.clone()) }
+    "https://t.me/$username?$kind=$payload"
+}
+
+priv fn is_start_payload(payload: str) -> bool {
+    if payload.len() == 0 || payload.len() > 64 { return false }
+    for i in 0..payload.len() {
+        let sign = payload.byte(i)
+        let is_letter = (sign >= 'a' && sign <= 'z') || (sign >= 'A' && sign <= 'Z')
+        let is_digit = sign >= '0' && sign <= '9'
+        if !is_letter && !is_digit && sign != '_' && sign != '-' { return false }
+    }
+    true
+}

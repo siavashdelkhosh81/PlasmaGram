@@ -1,0 +1,40 @@
+namespace plasmagram
+
+/// A value kept outside the struct that holds it. Used for a type that can contain itself, such as
+/// the message a message replies to, and for large values that are often absent, so that a `Message`
+/// and an `Update` stay small. On the wire it is the plain value.
+@derive(Eq, Show)
+pub struct Nested<T> {
+    priv items: Vec<T> = Vec.new<T>()
+}
+
+pub fn Nested.of<T>(move value: T) -> Nested<T> {
+    let items: Vec<T> = []
+    items.push(value)
+    Nested { items }
+}
+
+/// A copy of the value.
+pub fn Nested.get<T: std.Clone>(nested: Nested<T>) -> T {
+    nested.items[0].clone()
+}
+
+/// A copy of the value, if there is one.
+priv fn unnest<T: std.Clone>(nested: Option<Nested<T>>) -> Option<T> {
+    if nested is .Some(found) { .Some(found.get()) } else { .None }
+}
+
+impl<T: std.Json> std.Json for Nested<T> {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        for item in x.items { item.to_json(mut out, mut at) }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } {
+        Nested.from_json_at(bytes, mut at, 0)?
+    }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        Nested.of(T.from_json_at(bytes, mut at, depth)?)
+    }
+    fn absent() -> Self fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, expected: "object", found: .Missing }
+    }
+}

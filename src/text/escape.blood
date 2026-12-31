@@ -1,0 +1,32 @@
+namespace plasmagram
+
+/// The text, safe to put into a message with the parse mode "HTML". Use it for names and for
+/// anything else that users wrote. It is safe inside an attribute too, such as `href="..."`.
+pub fn escape_html(text: str) -> str {
+    text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+}
+
+/// The characters that mean something in MarkdownV2.
+priv const MARKDOWN_SIGNS: str = "\\_*[]()~`>#+-=|{}.!"
+
+/// The text, safe to put into a message with the parse mode "MarkdownV2".
+pub fn escape_markdown(text: str) -> str { with_backslashes(text, MARKDOWN_SIGNS) }
+
+/// The text, safe to put between the backticks of code in MarkdownV2, where fewer characters mean
+/// something.
+pub fn escape_markdown_code(text: str) -> str { with_backslashes(text, "\\`") }
+
+/// The address, safe to put between the round brackets of a link in MarkdownV2.
+pub fn escape_markdown_link(url: str) -> str { with_backslashes(url, "\\)") }
+
+priv fn with_backslashes(text: str, signs: str) -> str {
+    let safe = ""
+    let at: u64 = 0
+    while at < text.len() {
+        let end = at + std.text.decode_char(text, at).len
+        if signs.contains(text[at..end]) { safe.push("\\") }
+        safe.push(text[at..end])
+        at = end
+    }
+    safe
+}

@@ -1,0 +1,45 @@
+namespace plasmagram
+
+/// Fails unless `actual` holds everything in `expected`. Extra object keys in `actual` are fine.
+/// Both are JSON text, so a test can state only the part it is about.
+priv fn assert_json_contains(actual: str, expected: str) fails { std.json.Bad } {
+    let missing = json_mismatches(std.json.decode(actual)?, std.json.decode(expected)?, "$")
+    assert missing == []
+}
+
+/// Fails unless both are the same JSON. The order of object keys does not matter.
+priv fn assert_json_equal(actual: str, expected: str) fails { std.json.Bad } {
+    assert_json_contains(actual, expected)?
+    assert_json_contains(expected, actual)?
+}
+
+/// Lists each place where `actual` lacks something from `expected`.
+priv fn json_mismatches(actual: std.json.Value, expected: std.json.Value, path: str) -> Vec<str> {
+    match expected {
+        .Object { keys, values } => {
+            let found: Vec<str> = []
+            for i in 0..keys.len() {
+                let key = keys[i]
+                match actual.get_view(key) {
+                    .Some(value) => found.append_move(json_mismatches(value, values[i], "$path.$key"))
+                    .None => found.push("$path.$key is missing")
+                }
+            }
+            found
+        }
+        .List { items } => {
+            if !actual.is_array() || actual.at_view(items.len()).is_some() {
+                return ["$path: ${actual.encode()} != ${expected.encode()}"]
+            }
+            let found: Vec<str> = []
+            for i in 0..items.len() {
+                match actual.at_view(i) {
+                    .Some(value) => found.append_move(json_mismatches(value, items[i], "$path[$i]"))
+                    .None => found.push("$path[$i] is missing")
+                }
+            }
+            found
+        }
+        _ => if actual == expected { [] } else { ["$path: ${actual.encode()} != ${expected.encode()}"] }
+    }
+}

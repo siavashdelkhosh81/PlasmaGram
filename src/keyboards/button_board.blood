@@ -1,0 +1,146 @@
+namespace plasmagram
+
+/// Builds the buttons shown under a message. Send `board.markup` as the reply markup.
+@derive(Eq, Show)
+pub struct ButtonBoard {
+    pub markup: InlineKeyboardMarkup
+}
+
+/// An empty board with one row.
+pub fn ButtonBoard.new() -> ButtonBoard {
+    ButtonBoard.from_buttons([[]])
+}
+
+pub fn ButtonBoard.from_buttons(move rows: Vec<Vec<InlineKeyboardButton>>) -> ButtonBoard {
+    ButtonBoard { markup: InlineKeyboardMarkup { inline_keyboard: move rows } }
+}
+
+/// Adds buttons to the end of the last row.
+pub fn ButtonBoard.push(move board: ButtonBoard, move buttons: Vec<InlineKeyboardButton>) -> ButtonBoard {
+    if board.markup.inline_keyboard.len() == 0 {
+        board.markup.inline_keyboard.push([])
+    }
+    let last = board.markup.inline_keyboard.len() - 1
+    board.markup.inline_keyboard[last].append_move(move buttons)
+    board
+}
+
+/// Starts a new row.
+pub fn ButtonBoard.next_row(move board: ButtonBoard) -> ButtonBoard {
+    board.markup.inline_keyboard.push([])
+    board
+}
+
+/// Opens `url`.
+pub fn ButtonBoard.link(move board: ButtonBoard, text: str, url: str) -> ButtonBoard {
+    board.push([InlineKeyboardButton { text: text.clone(), url: .Some(url.clone()) }])
+}
+
+/// Sends `data` back to the bot when pressed.
+pub fn ButtonBoard.callback(move board: ButtonBoard, text: str, data: str) -> ButtonBoard {
+    board.push([InlineKeyboardButton { text: text.clone(), callback_data: .Some(data.clone()) }])
+}
+
+/// A callback button whose data is its own text.
+pub fn ButtonBoard.tap(move board: ButtonBoard, text: str) -> ButtonBoard {
+    board.callback(text, text)
+}
+
+pub fn ButtonBoard.mini_app(move board: ButtonBoard, text: str, url: str) -> ButtonBoard {
+    let app = WebAppInfo { url: url.clone() }
+    board.push([InlineKeyboardButton { text: text.clone(), web_app: .Some(move app) }])
+}
+
+/// Signs the user in at `url`.
+pub fn ButtonBoard.sign_in(move board: ButtonBoard, text: str, url: str) -> ButtonBoard {
+    let login = LoginUrl { url: url.clone() }
+    board.push([InlineKeyboardButton { text: text.clone(), login_url: .Some(move login) }])
+}
+
+pub fn ButtonBoard.sign_in_with(move board: ButtonBoard, text: str, move login: LoginUrl) -> ButtonBoard {
+    board.push([InlineKeyboardButton { text: text.clone(), login_url: .Some(move login) }])
+}
+
+/// A button that cannot be pressed.
+pub fn ButtonBoard.inert(move board: ButtonBoard, text: str) -> ButtonBoard {
+    board.push([InlineKeyboardButton { text: text.clone(), disabled: .Some(DisabledButton {}) }])
+}
+
+/// Lets the user pick a chat and start an inline query there.
+pub fn ButtonBoard.share_query(move board: ButtonBoard, text: str, query: str) -> ButtonBoard {
+    board.push([InlineKeyboardButton { text: text.clone(), switch_inline_query: .Some(query.clone()) }])
+}
+
+/// Starts an inline query in this chat.
+pub fn ButtonBoard.query_here(move board: ButtonBoard, text: str, query: str) -> ButtonBoard {
+    board.push([InlineKeyboardButton { text: text.clone(), switch_inline_query_current_chat: .Some(query.clone()) }])
+}
+
+/// Starts an inline query in a chat of the kinds `target` allows.
+pub fn ButtonBoard.query_in_chosen(move board: ButtonBoard, text: str, move target: SwitchInlineQueryChosenChat) -> ButtonBoard {
+    board.push([InlineKeyboardButton { text: text.clone(), switch_inline_query_chosen_chat: .Some(move target) }])
+}
+
+/// Copies `copied` to the user's clipboard.
+pub fn ButtonBoard.clipboard(move board: ButtonBoard, text: str, copied: str) -> ButtonBoard {
+    let copy = CopyTextButton { text: copied.clone() }
+    board.push([InlineKeyboardButton { text: text.clone(), copy_text: .Some(move copy) }])
+}
+
+/// Opens the game. It must be the first button of the first row.
+pub fn ButtonBoard.play(move board: ButtonBoard, text: str) -> ButtonBoard {
+    board.push([InlineKeyboardButton { text: text.clone(), callback_game: .Some(CallbackGame {}) }])
+}
+
+/// Pays the invoice. It must be the first button of the first row.
+pub fn ButtonBoard.checkout(move board: ButtonBoard, text: str) -> ButtonBoard {
+    board.push([InlineKeyboardButton { text: text.clone(), pay: .Some(true) }])
+}
+
+/// Colors the newest button: "danger", "success" or "primary".
+pub fn ButtonBoard.paint(move board: ButtonBoard, style: str) -> ButtonBoard fails { NoButtonYet } {
+    let (row, column) = newest_cell(board.markup.inline_keyboard)?
+    board.markup.inline_keyboard[row][column].style = .Some(style.clone())
+    board
+}
+
+/// Puts a custom emoji on the newest button.
+pub fn ButtonBoard.badge(move board: ButtonBoard, emoji_id: str) -> ButtonBoard fails { NoButtonYet } {
+    let (row, column) = newest_cell(board.markup.inline_keyboard)?
+    board.markup.inline_keyboard[row][column].icon_custom_emoji_id = .Some(emoji_id.clone())
+    board
+}
+
+pub fn ButtonBoard.require_reply(move board: ButtonBoard, on: bool) -> ButtonBoard {
+    board.markup.force_reply = .Some(on)
+    board
+}
+
+/// A copy with rows and columns swapped.
+pub fn ButtonBoard.flipped(board: ButtonBoard) -> ButtonBoard {
+    board.with_rows(flip_grid(board.markup.inline_keyboard))
+}
+
+/// A copy with the buttons poured into rows of `columns`.
+pub fn ButtonBoard.rewrapped(board: ButtonBoard, columns: u64) -> ButtonBoard {
+    board.with_rows(rewrap_grid(board.markup.inline_keyboard, columns))
+}
+
+/// Like `rewrapped`, but a short row goes on top instead of at the bottom.
+pub fn ButtonBoard.rewrapped_from_bottom(board: ButtonBoard, columns: u64) -> ButtonBoard {
+    board.with_rows(rewrap_grid_from_bottom(board.markup.inline_keyboard, columns))
+}
+
+/// Adds the rows of `other` under this board's rows.
+pub fn ButtonBoard.stack(move board: ButtonBoard, other: ButtonBoard) -> ButtonBoard {
+    for row in other.markup.inline_keyboard {
+        board.markup.inline_keyboard.push(row.clone())
+    }
+    board
+}
+
+priv fn ButtonBoard.with_rows(board: ButtonBoard, move rows: Vec<Vec<InlineKeyboardButton>>) -> ButtonBoard {
+    let copy = board.clone()
+    copy.markup.inline_keyboard = move rows
+    copy
+}

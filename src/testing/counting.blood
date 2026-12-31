@@ -1,0 +1,17 @@
+namespace plasmagram
+
+// Handlers can run in tasks of their own, which only read what is around them. For that reason tests
+// count calls with a shared counter, and collect values in a shared list.
+
+priv fn count(calls: Shared<std.sync.Atomic<u64>>) {
+    let _ = calls.with { calls => calls.fetch_add(1, .SeqCst) }
+}
+
+priv fn counted(calls: Shared<std.sync.Atomic<u64>>) -> u64 { calls.with { calls => calls.load(.SeqCst) } }
+
+/// The texts in the list, which is gone after this.
+priv fn drain(move list: Shared<std.sync.Mutex<Vec<str>>>) -> Vec<str> {
+    let texts = list.with_mutex { texts => texts.clone() }
+    Shared.release_mutex(move list)
+    texts
+}

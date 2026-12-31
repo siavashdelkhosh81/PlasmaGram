@@ -1,0 +1,196 @@
+namespace plasmagram
+
+@derive(Eq, Show) priv struct Broken { reason: str = "broken" }
+
+/// A robot in simulated time, with a fake Telegram.
+priv bundle Lab = { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Telegram.Fake }
+
+test "a new robot is not ready" {
+    provide { std.sys.MemFs, std.sys.Random.Fixed, http.Client.Stub(.empty()), Telegram.Live(TelegramOptions { token: "fake-token" }) } {
+        provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Robot.Live(RobotOptions {}) } {
+            assert !Robot.is_ready()
+        }
+    }
+}
+
+test "an empty token is refused" {
+    let result = try {
+        provide { std.sys.MemFs, std.sys.Random.Fixed, http.Client.Stub(.empty()), Telegram.Live(TelegramOptions { token: "" }) } {}
+    }
+    let .Err(e) = result else { return assert false }
+    assert "$e" == "Empty token!"
+}
+
+test "prepare asks Telegram for the account" {
+    provide { Lab, Robot.Live(RobotOptions {}) } {
+        Script.add("getMe", .Answer(std.json.encode(test_account())))
+        assert !Robot.is_ready()
+        Robot.prepare()?
+        assert Robot.is_ready()
+        assert Robot.account()?.username == .Some("test_bot")
+        assert call_count("getMe") == 1
+    }
+}
+
+test "prepare does nothing when the account is given" {
+    provide { Lab, Robot.Live(RobotOptions { account: .Some(test_account()) }) } {
+        assert Robot.is_ready()
+        Robot.prepare()?
+        assert call_count("getMe") == 0
+    }
+}
+
+test "the account is not there before prepare" {
+    provide { Lab, Robot.Live(RobotOptions {}) } {
+        assert (try Robot.account()) is .Err(NotReady {})
+    }
+}
+
+test "prepare calls at the same time share one request" {
+    provide { Lab, Robot.Live(RobotOptions {}) } {
+        Script.add("getMe", .AnswerAfter { ms: 10, result: std.json.encode(test_account()) })
+        scope {
+            let first = fork { can_prepare() }
+            let second = fork { can_prepare() }
+            let third = fork { can_prepare() }
+            assert std.tasks.Task.join_ok(move first)
+            assert std.tasks.Task.join_ok(move second)
+            assert std.tasks.Task.join_ok(move third)
+        }
+        assert Robot.is_ready()
+        assert call_count("getMe") == 1
+    }
+}
+
+test "prepare calls at the same time share one failure" {
+    provide { Lab, Robot.Live(RobotOptions {}) } {
+        // The answer takes a while, so that the second call starts before the first one ends.
+        Script.add("getMe", .RefuseAfter { ms: 10, code: 400 })
+        scope {
+            let first = fork { can_prepare() }
+            let second = fork { can_prepare() }
+            assert !std.tasks.Task.join_ok(move first)
+            assert !std.tasks.Task.join_ok(move second)
+        }
+        assert !Robot.is_ready()
+        assert call_count("getMe") == 1
+    }
+}
+
+priv fn can_prepare() -> bool needs { Robot } { (try Robot.prepare()).is_ok() }
+
+test "prepare tries again after a network failure" {
+    provide { Lab, Robot.Live(RobotOptions {}) } {
+        Script.add("getMe", .Drop)
+        Script.add("getMe", .Answer(std.json.encode(test_account())))
+        Robot.prepare()?
+        assert Robot.is_ready()
+        assert call_count("getMe") == 2
+    }
+}
+
+test "prepare tries again when Telegram is down" {
+    provide { Lab, Robot.Live(RobotOptions {}) } {
+        Script.add("getMe", .Refuse { code: 502, retry_after: .None })
+        Script.add("getMe", .Answer(std.json.encode(test_account())))
+        Robot.prepare()?
+        assert Robot.is_ready()
+        assert call_count("getMe") == 2
+    }
+}
+
+test "prepare slows down when Telegram is busy" {
+    provide { Lab, Robot.Live(RobotOptions {}) } {
+        Script.add("getMe", .Refuse { code: 429, retry_after: .None })
+        Script.add("getMe", .Refuse { code: 429, retry_after: .None })
+        Script.add("getMe", .Answer(std.json.encode(test_account())))
+        Robot.prepare()?
+        assert Robot.is_ready()
+        assert call_count("getMe") == 3
+        // The first new try comes at once, the second after 100 ms.
+        assert std.sys.Clock.now() == 100_000_000
+    }
+}
+
+test "handle runs the routes for an update" {
+    provide { Lab, Robot.Live(RobotOptions { account: .Some(test_account()) }) } {
+        let calls: u64 = 0
+        let result = Robot.handle<Broken>(text_update(1)) { mut flow =>
+            flow.handle { _ => calls += 1 }
+            .Ok(())
+        }?
+        assert result.is_ok()
+        assert calls == 1
+    }
+}
+
+test "handle needs a robot that is ready" {
+    provide { Lab, Robot.Live(RobotOptions {}) } {
+        let outcome = try Robot.handle<Broken>(text_update(1)) { _ => .Ok(()) }
+        assert outcome is .Err(NotReady {})
+    }
+}
+
+test "a handler can call Telegram" {
+    provide { Lab, Robot.Live(RobotOptions { account: .Some(test_account()) }) } {
+        Script.add("sendMessage", .Answer(r#"{"message_id":1,"date":1,"chat":{"id":123,"type":"private"}}"#))
+        let result = Robot.handle<CallFailed>(text_update(1)) { _ =>
+            try { let _ = Telegram.send_message(.Num(123), "test")? }
+        }?
+        assert result.is_ok()
+        let expected = Payload.Object([("chat_id", .Int(123)), ("text", .Text("test"))])
+        assert Script.calls() == [SentCall { method: "sendMessage", payload: expected }]
+    }
+}
+
+test "updates can be handled at the same time" {
+    provide { Lab, Robot.Live(RobotOptions { account: .Some(test_account()) }) } {
+        scope {
+            let first = fork { handle_slowly(1) }
+            let second = fork { handle_slowly(2) }
+            assert std.tasks.Task.join_ok(move first) == "done"
+            assert std.tasks.Task.join_ok(move second) == "done"
+        }
+        // Each takes 10 ms, so one after the other they would take 20.
+        assert std.sys.Clock.now() == 10_000_000
+    }
+}
+
+test "a failure of one update leaves the others alone" {
+    provide { Lab, Robot.Live(RobotOptions { account: .Some(test_account()) }) } {
+        scope {
+            let bad = fork { handle_slowly(-1) }
+            let good = fork { handle_slowly(2) }
+            assert std.tasks.Task.join_ok(move bad).contains("bad id")
+            assert std.tasks.Task.join_ok(move good) == "done"
+        }
+    }
+}
+
+/// Handles an update in 10 ms and tells how it went. An update with a negative id fails at once.
+priv fn handle_slowly(id: i64) -> str needs { Robot, std.tasks.Tasks } {
+    let outcome = try Robot.handle<Broken>(text_update(id)) { mut flow =>
+        if flow.event.update.update_id < 0 { return .Err(Broken { reason: "bad id" }) }
+        std.tasks.sleep(std.time.millis(10)) ?? ()
+        .Ok(())
+    }
+    match outcome {
+        .Ok(.Ok(_)) => "done",
+        .Ok(.Err(failure)) => "$failure",
+        .Err(_) => "not ready",
+    }
+}
+
+test "handle gives back the error of a handler" {
+    provide { Lab, Robot.Live(RobotOptions { account: .Some(test_account()) }) } {
+        let result = Robot.handle<Broken>(text_update(1)) { _ => .Err(Broken { reason: "test error" }) }?
+        let .Err(failure) = result else { return assert false }
+        assert failure.error == Broken { reason: "test error" }
+        assert failure.event.update == text_update(1)
+        assert "$failure".contains("test error")
+    }
+}
+
+priv fn text_update(id: i64) -> Update {
+    Update { update_id: id, message: .Some(Message { message_id: 1, text: .Some("test") }) }
+}

@@ -1,0 +1,135 @@
+namespace plasmagram
+
+/// A parsed filter: the kind of update, then a field in it, then a detail of that field, as in
+/// "message:entities:url". Parts may be left out, as in ":text" or "::url".
+@derive(Eq, Show)
+pub struct Filter {
+    priv paths: Vec<Filter.Path> = Vec.new<Filter.Path>()
+}
+
+/// One full path a filter stands for, after its shortcuts are written out.
+@derive(Eq, Show)
+priv struct Filter.Path {
+    kind: str
+    field: Option<str> = .None
+    detail: Option<str> = .None
+}
+
+@derive(Eq, Show)
+pub struct BadFilter {
+    pub filter: str
+    pub reason: str
+}
+
+pub fn Filter.parse(filter: str) -> Filter fails { BadFilter } {
+    let parts = filter.split(":")
+    if parts.len() > 3 {
+        fail BadFilter { filter: filter.clone(), reason: "a filter has at most three parts" }
+    }
+    let written = Filter.Path {
+        kind: parts.get_cloned(0) ?? "",
+        field: parts.get_cloned(1),
+        detail: parts.get_cloned(2),
+    }
+
+    let paths: Vec<Filter.Path> = []
+    for by_kind in expand_kind(written) {
+        for path in expand_field(by_kind) {
+            if unknown_part(path) is .Some(part) {
+                fail BadFilter { filter: filter.clone(), reason: "unknown part '$part'" }
+            }
+            paths.push(path.clone())
+        }
+    }
+    if paths.is_empty() {
+        fail BadFilter { filter: filter.clone(), reason: "it stands for nothing" }
+    }
+    Filter { paths }
+}
+
+pub fn Filter.accepts(filter: Filter, event: Event) -> bool {
+    // The filter's parts are Telegram's JSON names, so the update is searched as JSON.
+    let update = std.json.Value.parse(std.json.encode(event.update)) catch {
+        std.json.Bad { .. } => return false
+    }
+    for path in filter.paths {
+        if path.is_in(update, event.account.id) { return true }
+    }
+    false
+}
+
+/// Writes out "msg", "edit" and the empty kind.
+priv fn expand_kind(written: Filter.Path) -> Vec<Filter.Path> {
+    let kinds = kind_shortcut(written.kind)
+    let is_bare = written.kind.is_empty() && !has_text(written.field) && !has_text(written.detail)
+    if kinds.is_empty() || is_bare { return [written.clone()] }
+
+    let paths: Vec<Filter.Path> = []
+    for kind in kinds {
+        // A shortcut field is checked once it is written out itself.
+        let keeps = if written.field is .Some(field) {
+            !field_shortcut(field).is_empty() || field_names(kind).contains(field)
+        } else {
+            true
+        }
+        if keeps { paths.push(Filter.Path { kind: kind.clone(), ..written.clone() }) }
+    }
+    paths
+}
+
+/// Writes out "media", "file" and the empty field.
+priv fn expand_field(path: Filter.Path) -> Vec<Filter.Path> {
+    let .Some(field) = path.field.clone() else { return [path.clone()] }
+    let fields = field_shortcut(field)
+    if fields.is_empty() || (field.is_empty() && !has_text(path.detail)) { return [path.clone()] }
+
+    let paths: Vec<Filter.Path> = []
+    for name in fields {
+        let keeps = if path.detail is .Some(detail) {
+            detail_names(path.kind, name).contains(detail)
+        } else {
+            true
+        }
+        if keeps { paths.push(Filter.Path { field: .Some(name.clone()), ..path.clone() }) }
+    }
+    paths
+}
+
+/// The first part of the path that Telegram does not have.
+priv fn unknown_part(path: Filter.Path) -> Option<str> {
+    if !is_kind(path.kind) { return .Some(path.kind.clone()) }
+    let field = path.field.clone()?
+    if !field_names(path.kind).contains(field) { return .Some(field) }
+    let detail = path.detail.clone()?
+    if detail_names(path.kind, field).contains(detail) { .None } else { .Some(detail) }
+}
+
+priv fn has_text(part: Option<str>) -> bool { !(part.clone() ?? "").is_empty() }
+
+priv fn Filter.Path.is_in(path: Filter.Path, update: std.json.Value, bot_id: i64) -> bool {
+    let .Some(payload) = update.get_view(path.kind) else { return false }
+    let .Some(field) = path.field.clone() else { return true }
+    let .Some(value) = payload.get_view(field) else { return false }
+    let .Some(detail) = path.detail.clone() else { return true }
+    if !value.is_array() { return has_detail(value, detail, bot_id) }
+
+    for i in 0..value.len() {
+        if value.at_view(i) is .Some(item) {
+            if has_detail(item, detail, bot_id) { return true }
+        }
+    }
+    false
+}
+
+/// A value has a detail when it is of that type, or has that key with something in it.
+priv fn has_detail(value: std.json.Value, detail: str, bot_id: i64) -> bool {
+    if detail == "me" { return number_at(value, "id") == .Some(bot_id) }
+    if text_at(value, "type") == .Some(detail.clone()) { return true }
+    let .Some(found) = value.get_view(detail) else { return false }
+    !(found.is_null() || found.as_bool() == .Some(false) || found.as_i64() == .Some(0)
+        || found.as_str() == .Some(""))
+}
+
+priv fn number_at(value: std.json.Value, key: str) -> Option<i64> { value.get_view(key)?.as_i64() }
+
+priv fn text_at(value: std.json.Value, key: str) -> Option<str> { value.get_view(key)?.as_str() }

@@ -1,0 +1,135 @@
+namespace plasmagram
+
+/// A `multipart/form-data` request, the only way to send a file to Telegram.
+priv struct Form {
+    content_type: str
+    body: Vec<u8>
+}
+
+/// A file taken out of the payload, waiting to get its own part of the form.
+priv struct Attachment {
+    id: str
+    /// Names the file when it has no name of its own, such as `photo`.
+    origin: str
+    file: Upload
+}
+
+/// Reads the files in `payload` and puts everything in a form. Each file gets a random name in the
+/// form, and `attach://` with that name where it was in the payload.
+fn Form.from_payload(payload: Payload) -> Form needs {
+    std.sys.Random,
+    std.sys.Fs,
+    http.Client,
+} fails { UploadFailed } {
+    let boundary = "----------${random_name()?}"
+    let files: Vec<Attachment> = []
+    let body: Vec<u8> = []
+    if payload is .Object(fields) {
+        for (name, value) in fields {
+            if value == .Null { continue }
+            let text = field_text(detach_files(value, name, mut files)?)
+            push_text(mut body, "--$boundary\r\ncontent-disposition:form-data;name=\"$name\"\r\n\r\n$text\r\n")
+        }
+    }
+    for attachment in files { push_file(mut body, boundary, attachment)? }
+    push_text(mut body, "--$boundary--\r\n")
+    Form { content_type: "multipart/form-data; boundary=$boundary", body }
+}
+
+/// Plain text goes into a form as it is. Anything else goes in as JSON.
+priv fn field_text(value: Payload) -> str {
+    match value {
+        .Text(text) => text.clone(),
+        _ => value.to_json_text(),
+    }
+}
+
+/// Puts an `attach://` reference in place of each file and adds the file to `files`.
+priv fn detach_files(
+    value: Payload,
+    key: str,
+    mut files: Vec<Attachment>,
+) -> Payload needs { std.sys.Random } fails { UploadFailed } {
+    match value {
+        .File(file) => {
+            let id = random_name()?
+            files.push(Attachment { id: id.clone(), origin: key.clone(), file: file.clone() })
+            .Text("attach://$id")
+        }
+        .List(items) => {
+            let list: Vec<Payload> = []
+            for item in items { list.push(detach_files(item, key, mut files)?) }
+            .List(move list)
+        }
+        .Object(fields) => {
+            let detached: Vec<(str, Payload)> = []
+            for (name, field) in fields {
+                // The file of a media item is named after its type, such as `photo`.
+                let origin = if name == "media" { media_kind(fields) ?? name.clone() } else { name.clone() }
+                detached.push((name.clone(), detach_files(field, origin, mut files)?))
+            }
+            .Object(move detached)
+        }
+        _ => value.clone(),
+    }
+}
+
+priv fn media_kind(fields: [(str, Payload)]) -> Option<str> {
+    for (name, value) in fields {
+        if name == "type" && value is .Text(kind) { return .Some(kind.clone()) }
+    }
+    .None
+}
+
+priv fn push_file(
+    mut body: Vec<u8>,
+    boundary: str,
+    attachment: Attachment,
+) needs { std.sys.Fs, http.Client } fails { UploadFailed } {
+    let origin = attachment.origin
+    let file_name = attachment.file.file_name ?? "$origin.${default_extension(origin)}"
+    if file_name.contains("\r") || file_name.contains("\n") {
+        fail upload_failed(file_name, "the name of the file for '$origin' has a line break in it")
+    }
+    let content = attachment.file.read()?
+    push_text(mut body, "--$boundary\r\ncontent-disposition:form-data;name=\"${attachment.id}\";filename=\"${escaped(file_name)}\"\r\n")
+    push_text(mut body, "content-type:application/octet-stream\r\n\r\n")
+    body.append_move(move content)
+    push_text(mut body, "\r\n")
+}
+
+/// The name as it goes between quotes.
+priv fn escaped(name: str) -> str { name.replace("\\", "\\\\").replace("\"", "\\\"") }
+
+priv fn push_text(mut body: Vec<u8>, text: str) { body.append_move(std.bytes.of_str(text)) }
+
+/// 32 random hex digits.
+priv fn random_name() -> str needs { std.sys.Random } fails { UploadFailed } {
+    let bytes = try {
+        std.sys.Random.bytes(16)?
+    } catch {
+        std.os.Errno { .. } => fail upload_failed("", "the system gave no random bytes"),
+    }
+    let digits = "0123456789abcdef"
+    let name = ""
+    for byte in bytes {
+        let high = byte.to_u64() / 16
+        let low = byte.to_u64() % 16
+        name.push(digits[high..high + 1])
+        name.push(digits[low..low + 1])
+    }
+    name
+}
+
+/// The extension Telegram expects for a file that has no name.
+priv fn default_extension(origin: str) -> str {
+    match origin {
+        "certificate" => "pem",
+        "photo" | "thumbnail" => "jpg",
+        "voice" | "voice_note" => "ogg",
+        "audio" => "mp3",
+        "animation" | "video" | "video_note" | "live_photo" => "mp4",
+        "sticker" => "webp",
+        _ => "dat",
+    }
+}

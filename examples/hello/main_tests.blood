@@ -1,0 +1,17 @@
+namespace hello
+
+test "the bot repeats what you say" {
+    let chat = plasmagram.Chat { id: 7, type: "private" }
+    let message = plasmagram.Message { message_id: 1, chat, text: .Some("Hi") }
+    let event = plasmagram.Event {
+        update: plasmagram.Update { update_id: 1, message: .Some(message) },
+        account: plasmagram.BotFullInfo { id: 1 },
+    }
+    provide { std.tasks.Tasks.Deterministic, plasmagram.Telegram.Fake } {
+        plasmagram.Script.add("sendMessage", .Answer(std.json.encode(plasmagram.Message {})))
+        let _ = plasmagram.Flow.run(event) { mut flow => routes(mut flow)? }?
+        let calls = plasmagram.Script.calls()
+        assert calls.len() == 1
+        assert calls[0].payload.to_json_text().contains("You said: Hi")
+    }
+}

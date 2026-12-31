@@ -1,0 +1,28 @@
+namespace hello
+
+pub fn main() -> u8 fails { plasmagram.EmptyToken } {
+    provide { std.sys.Host, std.tasks.PoolTasks, http.DnsLookup } {
+        let .Some(token) = std.sys.Env.var("TELEGRAM_BOT_TOKEN") else {
+            std.sys.Stdio.eprintln("Set TELEGRAM_BOT_TOKEN first.")
+            return 2
+        }
+        provide {
+            tls.Unaudited,
+            http.ClientFetch(http.ClientFetchConfig {}),
+            plasmagram.Telegram.Live(plasmagram.TelegramOptions { token }),
+            plasmagram.Robot.Live(plasmagram.RobotOptions {}),
+        } {
+            plasmagram.Robot.run({ mut flow => try routes(mut flow) })
+        }
+    }
+}
+
+/// Runs once for every update, from top to bottom. The first route that fits wins.
+fn routes(mut flow: plasmagram.Flow) needs { plasmagram.Telegram } fails { plasmagram.CallFailed } {
+    flow.on_command(["start"]) { _, hit =>
+        let _ = hit.message.say("Hello! Say something.")?
+    }?
+    flow.on_text(plasmagram.Pattern.any()) { _, hit =>
+        let _ = hit.message.say("You said: ${hit.message.text ?? ""}")?
+    }?
+}

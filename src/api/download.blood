@@ -1,0 +1,52 @@
+namespace plasmagram
+
+/// Downloads a file that Telegram has, such as a photo that a user sent. Takes its `file_id`.
+///
+/// The content is held in memory. Telegram gives bots files of up to 20 MB, and refuses larger ones.
+pub fn Telegram.download(file_id: str) -> Vec<u8> needs { Telegram } fails { CallFailed } {
+    let file = Telegram.get_file(file_id)?
+    let file_path = file.file_path.clone() ?? fail download_failed(" (Telegram gave no path for the file)")
+    Telegram.fetch(file_path)?
+}
+
+/// Gets the content of a file over the network.
+priv fn fetch_file(
+    options: TelegramOptions,
+    token: str,
+    file_path: str,
+) -> Vec<u8> needs { http.Client } fails { CallFailed } {
+    if file_path.starts_with("/") {
+        fail download_failed(" (this Bot API server keeps files on its own disk, so read the file_path there)")
+    }
+    let request = http.ClientRequest.get(file_url(options, token, file_path))
+    request.timeout = call_timeout(options)
+    request.max_response_bytes = options.max_download_bytes
+    let response = try {
+        http.Client.execute(request)?
+    } catch {
+        http.ClientError.Request { url, kind, .. } => fail unreachable_call(options, "download", .None, "$url: $kind"),
+        http.ClientError.Response { kind: .BodyTooLarge { max, .. }, .. } => fail download_failed(
+            " (the file is larger than max_download_bytes, which is $max)",
+        ),
+        http.ClientError.Response { url, status, kind, .. } => fail unreachable_call(
+            options,
+            "download",
+            .Some(("$status", "unreadable answer")),
+            "$url: $kind",
+        ),
+    }
+    if response.status == 200 { return response.body.clone() }
+    // Anything else holds an error in the form of the Bot API.
+    let _ = read_answer(options, "download", response)?
+    fail download_failed(" (${response.status}: not a file)")
+}
+
+priv fn file_url(options: TelegramOptions, token: str, file_path: str) -> str {
+    let url = "${without_trailing_slash(options.root)}/file/bot$token/${environment(options)}"
+    std.enc.push_percent(mut url, file_path, .Path)
+    url
+}
+
+priv fn download_failed(reason: str) -> CallFailed {
+    .Unreachable(Unreachable { method: "download", reason: reason.clone() })
+}

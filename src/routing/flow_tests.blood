@@ -1,0 +1,228 @@
+namespace plasmagram
+
+@derive(Show) priv struct Evil { reason: str = "evil" }
+
+test "a handler gets the event" {
+    let seen: Vec<Event> = []
+    let _ = Flow.run(text_event("test")) { mut flow =>
+        flow.handle { mut flow => seen.push(flow.event.clone()) }
+    }
+    assert seen == [text_event("test")]
+}
+
+test "routes can be a named function" {
+    let handled = Flow.run(text_event("test"), take_everything)
+    assert handled
+}
+
+priv fn take_everything(mut flow: Flow) {
+    flow.handle { mut flow => assert flow.event == text_event("test") }
+}
+
+test "the rest runs once even when a handler passes twice" {
+    let calls: u64 = 0
+    let _ = Flow.run(text_event("test")) { mut flow =>
+        flow.handle { mut flow =>
+            flow.pass()
+            flow.pass()
+        }
+        flow.handle { _ => calls += 1 }
+    }
+    assert calls == 1
+}
+
+test "an event reaches the last of several handlers" {
+    let seen: Vec<Event> = []
+    let _ = Flow.run(text_event("test")) { mut flow =>
+        flow.handle { mut flow => flow.pass() }
+        flow.handle { mut flow => flow.pass() }
+        flow.handle { mut flow => seen.push(flow.event.clone()) }
+    }
+    assert seen == [text_event("test")]
+}
+
+test "an event passes through several groups of routes" {
+    let seen: Vec<Event> = []
+    let _ = Flow.run(text_event("test")) { mut flow =>
+        pass_twice(mut flow)
+        pass_twice(mut flow)
+        flow.handle { mut flow => seen.push(flow.event.clone()) }
+    }
+    assert seen == [text_event("test")]
+}
+
+priv fn pass_twice(mut flow: Flow) {
+    flow.handle { mut flow => flow.pass() }
+    flow.handle { mut flow => flow.pass() }
+}
+
+test "routes inside a route get the event" {
+    let seen: Vec<Event> = []
+    let _ = Flow.run(text_event("test")) { mut flow =>
+        flow.handle { mut flow =>
+            pass_twice(mut flow)
+            flow.handle { mut flow => seen.push(flow.event.clone()) }
+        }
+    }
+    assert seen == [text_event("test")]
+}
+
+test "a failure inside nested routes reaches the caller" {
+    let result = try {
+        Flow.run(text_event("test")) { mut flow =>
+            flow.handle { mut flow =>
+                flow.handle { mut flow => flow.pass() }
+                flow.handle { _ => fail Evil {} }?
+            }?
+        }?
+    }
+    assert result is .Err(Evil { reason: "evil" })
+}
+
+test "a condition decides whether a route runs" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(text_event("test")) { mut flow =>
+        flow.only_if(false) { _ => calls.push("false") }
+        flow.only_if(true) { _ => calls.push("true") }
+    }
+    assert calls == ["true"]
+}
+
+test "nested conditions must all be true" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(text_event("test")) { mut flow =>
+        flow.only_if(true) { mut flow => flow.only_if(false) { _ => calls.push("true, false") } }
+        flow.only_if(false) { mut flow => flow.only_if(true) { _ => calls.push("false, true") } }
+        flow.only_if(true) { mut flow => flow.only_if(true) { _ => calls.push("true, true") } }
+    }
+    assert calls == ["true, true"]
+}
+
+test "unless keeps out events that meet the condition" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(text_event("test")) { mut flow =>
+        flow.unless(true) { _ => calls.push("true") }
+        flow.unless(false) { _ => calls.push("false") }
+    }
+    assert calls == ["false"]
+}
+
+test "nested unless conditions must all be false" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(text_event("test")) { mut flow =>
+        flow.unless(true) { mut flow => flow.unless(false) { _ => calls.push("true, false") } }
+        flow.unless(false) { mut flow => flow.unless(true) { _ => calls.push("false, true") } }
+        flow.unless(false) { mut flow => flow.unless(false) { _ => calls.push("false, false") } }
+    }
+    assert calls == ["false, false"]
+}
+
+test "a handler can choose the next routes from the event" {
+    let calls: u64 = 0
+    let _ = Flow.run(text_event("test")) { mut flow =>
+        assert flow.event == text_event("test")
+        let repeats: u64 = if flow.event.message().is_some() { 1 } else { 0 }
+        for _ in 0..repeats {
+            flow.handle { _ => calls += 1 }
+        }
+    }
+    assert calls == 1
+}
+
+test "empty groups of routes let the event go on" {
+    let calls: u64 = 0
+    let _ = Flow.run(text_event("test")) { mut flow =>
+        flow.handle(no_routes)
+        no_routes(mut flow)
+        flow.handle { _ => calls += 1 }
+    }
+    assert calls == 1
+}
+
+priv fn no_routes(mut flow: Flow) { flow.on_text(Pattern.any_of([])) { _, _ => () } }
+
+test "a match sends the event to one of several handlers" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(text_event("key")) { mut flow =>
+        flow.on_text(Pattern.regex(".+")?) { mut flow, hit =>
+            match hit.found.text.len() {
+                1 => flow.handle { _ => calls.push("one") }
+                3 => flow.handle { _ => calls.push("three") }
+                _ => flow.handle { _ => calls.push("other") }
+            }
+        }
+    }?
+    assert calls == ["three"]
+}
+
+test "a match has a branch for everything else" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(text_event("nope")) { mut flow =>
+        let is_known = flow.event.match_text(Pattern.any_of(["a", "b"])).is_some()
+        if is_known {
+            flow.handle { _ => calls.push("known") }
+        } else {
+            flow.handle { _ => calls.push("fallback") }
+        }
+    }
+    assert calls == ["fallback"]
+}
+
+test "either runs one of two handlers" {
+    let turns: u64 = 0
+    let yes: u64 = 0
+    let no: u64 = 0
+    for _ in 0..8 {
+        let _ = Flow.run(text_event("test")) { mut flow =>
+            flow.either(turns % 2 == 0, { _ => yes += 1 }, { _ => no += 1 })
+        }
+        turns += 1
+    }
+    assert yes == 4
+    assert no == 4
+}
+
+test "running routes calls the handler once with the event" {
+    let seen: Vec<Event> = []
+    let handled = Flow.run(text_event("")) { mut flow =>
+        flow.handle { mut flow => seen.push(flow.event.clone()) }
+    }
+    assert handled
+    assert seen == [text_event("")]
+}
+
+test "a handler gets the value its condition found" {
+    let text: Option<str> = .None
+    let _ = Flow.run(text_event("test")) { mut flow =>
+        flow.on_value(flow.event.message()) { _, message => text = message.text.clone() }
+    }
+    assert text == .Some("test")
+}
+
+test "an event no route takes is reported as not handled" {
+    let handled = Flow.run(text_event("test")) { mut flow =>
+        flow.on_text(Pattern.exact("other")) { _, _ => () }
+    }
+    assert !handled
+}
+
+test "a route that took the event stops the routes after it" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(text_event("test")) { mut flow =>
+        flow.handle { _ => calls.push("first") }
+        flow.handle { _ => calls.push("second") }
+    }
+    assert calls == ["first"]
+}
+
+test "passing still counts after routes inside the handler" {
+    let calls: Vec<str> = []
+    let _ = Flow.run(text_event("test")) { mut flow =>
+        flow.handle { mut flow =>
+            flow.pass()
+            flow.handle { _ => calls.push("inside") }
+        }
+        flow.handle { _ => calls.push("after") }
+    }
+    assert calls == ["inside", "after"]
+}

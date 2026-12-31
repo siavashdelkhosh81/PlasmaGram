@@ -1,0 +1,270 @@
+namespace plasmagram
+
+/// Describes Telegram Passport data shared with the bot by the user.
+@derive(std.Json, Eq, Show)
+pub struct PassportData {
+    /// Array with information about documents and other Telegram Passport elements that was shared
+    /// with the bot
+    pub data: Vec<EncryptedPassportElement> = Vec.new<EncryptedPassportElement>()
+    /// Encrypted credentials required to decrypt the data
+    pub credentials: EncryptedCredentials = EncryptedCredentials {}
+}
+
+/// This object represents a file uploaded to Telegram Passport.
+@derive(std.Json, Eq, Show)
+pub struct PassportFile {
+    /// Identifier for this file, which can be used to download or reuse the file
+    pub file_id: str = ""
+    /// Unique identifier for this file, which is supposed to be the same over time and for
+    /// different bots.
+    pub file_unique_id: str = ""
+    /// File size in bytes
+    pub file_size: i64 = 0
+    /// Unix time when the file was uploaded
+    pub file_date: i64 = 0
+}
+
+/// Describes documents or other Telegram Passport elements shared with the bot by the user.
+@derive(std.Json, Eq, Show)
+pub struct EncryptedPassportElement {
+    /// Element type.
+    pub type: str = ""
+    /// Base64-encoded encrypted Telegram Passport element data provided by the user; available only
+    /// for “personal_details”, “passport”, “driver_license”, “identity_card”, “internal_passport”
+    /// and “address” types.
+    @std.Json(omit_empty) pub data: Option<str> = .None
+    /// User's verified phone number; available only for “phone_number” type
+    @std.Json(omit_empty) pub phone_number: Option<str> = .None
+    /// User's verified email address; available only for “email” type
+    @std.Json(omit_empty) pub email: Option<str> = .None
+    /// Array of encrypted files with documents provided by the user; available only for
+    /// “utility_bill”, “bank_statement”, “rental_agreement”, “passport_registration” and
+    /// “temporary_registration” types.
+    @std.Json(omit_empty) pub files: Option<Vec<PassportFile>> = .None
+    /// Encrypted file with the front side of the document, provided by the user; available only for
+    /// “passport”, “driver_license”, “identity_card” and “internal_passport”.
+    @std.Json(omit_empty) pub front_side: Option<PassportFile> = .None
+    /// Encrypted file with the reverse side of the document, provided by the user; available only
+    /// for “driver_license” and “identity_card”.
+    @std.Json(omit_empty) pub reverse_side: Option<PassportFile> = .None
+    /// Encrypted file with the selfie of the user holding a document, provided by the user;
+    /// available if requested for “passport”, “driver_license”, “identity_card” and
+    /// “internal_passport”.
+    @std.Json(omit_empty) pub selfie: Option<PassportFile> = .None
+    /// Array of encrypted files with translated versions of documents provided by the user;
+    /// available if requested for “passport”, “driver_license”, “identity_card”,
+    /// “internal_passport”, “utility_bill”, “bank_statement”, “rental_agreement”,
+    /// “passport_registration” and “temporary_registration” types.
+    @std.Json(omit_empty) pub translation: Option<Vec<PassportFile>> = .None
+    /// Base64-encoded element hash for using in PassportElementErrorUnspecified
+    pub hash: str = ""
+}
+
+/// Describes data required for decrypting and authenticating EncryptedPassportElement.
+@derive(std.Json, Eq, Show)
+pub struct EncryptedCredentials {
+    /// Base64-encoded encrypted JSON-serialized data with unique user's payload, data hashes and
+    /// secrets required for EncryptedPassportElement decryption and authentication
+    pub data: str = ""
+    /// Base64-encoded data hash for data authentication
+    pub hash: str = ""
+    /// Base64-encoded secret, encrypted with the bot's public RSA key, required for data decryption
+    pub secret: str = ""
+}
+
+/// Represents an issue in one of the data fields that was provided by the user.
+@derive(std.Json, Eq, Show)
+pub struct PassportElementErrorDataField {
+    /// Error source, must be data
+    pub source: str = "data"
+    /// The section of the user's Telegram Passport which has the error, one of “personal_details”,
+    /// “passport”, “driver_license”, “identity_card”, “internal_passport”, “address”
+    pub type: str = ""
+    /// Name of the data field which has the error
+    pub field_name: str = ""
+    /// Base64-encoded data hash
+    pub data_hash: str = ""
+    /// Error message
+    pub message: str = ""
+}
+
+/// Represents an issue with the front side of a document.
+@derive(std.Json, Eq, Show)
+pub struct PassportElementErrorFrontSide {
+    /// Error source, must be front_side
+    pub source: str = "front_side"
+    /// The section of the user's Telegram Passport which has the issue, one of “passport”,
+    /// “driver_license”, “identity_card”, “internal_passport”
+    pub type: str = ""
+    /// Base64-encoded hash of the file with the front side of the document
+    pub file_hash: str = ""
+    /// Error message
+    pub message: str = ""
+}
+
+/// Represents an issue with the reverse side of a document.
+@derive(std.Json, Eq, Show)
+pub struct PassportElementErrorReverseSide {
+    /// Error source, must be reverse_side
+    pub source: str = "reverse_side"
+    /// The section of the user's Telegram Passport which has the issue, one of “driver_license”,
+    /// “identity_card”
+    pub type: str = ""
+    /// Base64-encoded hash of the file with the reverse side of the document
+    pub file_hash: str = ""
+    /// Error message
+    pub message: str = ""
+}
+
+/// Represents an issue with the selfie with a document.
+@derive(std.Json, Eq, Show)
+pub struct PassportElementErrorSelfie {
+    /// Error source, must be selfie
+    pub source: str = "selfie"
+    /// The section of the user's Telegram Passport which has the issue, one of “passport”,
+    /// “driver_license”, “identity_card”, “internal_passport”
+    pub type: str = ""
+    /// Base64-encoded hash of the file with the selfie
+    pub file_hash: str = ""
+    /// Error message
+    pub message: str = ""
+}
+
+/// Represents an issue with a document scan.
+@derive(std.Json, Eq, Show)
+pub struct PassportElementErrorFile {
+    /// Error source, must be file
+    pub source: str = "file"
+    /// The section of the user's Telegram Passport which has the issue, one of “utility_bill”,
+    /// “bank_statement”, “rental_agreement”, “passport_registration”, “temporary_registration”
+    pub type: str = ""
+    /// Base64-encoded file hash
+    pub file_hash: str = ""
+    /// Error message
+    pub message: str = ""
+}
+
+/// Represents an issue with a list of scans.
+@derive(std.Json, Eq, Show)
+pub struct PassportElementErrorFiles {
+    /// Error source, must be files
+    pub source: str = "files"
+    /// The section of the user's Telegram Passport which has the issue, one of “utility_bill”,
+    /// “bank_statement”, “rental_agreement”, “passport_registration”, “temporary_registration”
+    pub type: str = ""
+    /// List of base64-encoded file hashes
+    pub file_hashes: Vec<str> = Vec.new<str>()
+    /// Error message
+    pub message: str = ""
+}
+
+/// Represents an issue with one of the files that constitute the translation of a document.
+@derive(std.Json, Eq, Show)
+pub struct PassportElementErrorTranslationFile {
+    /// Error source, must be translation_file
+    pub source: str = "translation_file"
+    /// Type of element of the user's Telegram Passport which has the issue, one of “passport”,
+    /// “driver_license”, “identity_card”, “internal_passport”, “utility_bill”, “bank_statement”,
+    /// “rental_agreement”, “passport_registration”, “temporary_registration”
+    pub type: str = ""
+    /// Base64-encoded file hash
+    pub file_hash: str = ""
+    /// Error message
+    pub message: str = ""
+}
+
+/// Represents an issue with the translated version of a document.
+@derive(std.Json, Eq, Show)
+pub struct PassportElementErrorTranslationFiles {
+    /// Error source, must be translation_files
+    pub source: str = "translation_files"
+    /// Type of element of the user's Telegram Passport which has the issue, one of “passport”,
+    /// “driver_license”, “identity_card”, “internal_passport”, “utility_bill”, “bank_statement”,
+    /// “rental_agreement”, “passport_registration”, “temporary_registration”
+    pub type: str = ""
+    /// List of base64-encoded file hashes
+    pub file_hashes: Vec<str> = Vec.new<str>()
+    /// Error message
+    pub message: str = ""
+}
+
+/// Represents an issue in an unspecified place.
+@derive(std.Json, Eq, Show)
+pub struct PassportElementErrorUnspecified {
+    /// Error source, must be unspecified
+    pub source: str = "unspecified"
+    /// Type of element of the user's Telegram Passport which has the issue
+    pub type: str = ""
+    /// Base64-encoded element hash
+    pub element_hash: str = ""
+    /// Error message
+    pub message: str = ""
+}
+
+/// This object represents an error in the Telegram Passport element which was submitted that should
+/// be resolved by the user.
+@derive(Eq, Show)
+pub enum PassportElementError {
+    DataField(PassportElementErrorDataField),
+    FrontSide(PassportElementErrorFrontSide),
+    ReverseSide(PassportElementErrorReverseSide),
+    Selfie(PassportElementErrorSelfie),
+    File(PassportElementErrorFile),
+    Files(PassportElementErrorFiles),
+    TranslationFile(PassportElementErrorTranslationFile),
+    TranslationFiles(PassportElementErrorTranslationFiles),
+    Unspecified(PassportElementErrorUnspecified),
+}
+
+impl std.Json for PassportElementError {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .DataField(inner) => inner.to_json(mut out, mut at),
+            .FrontSide(inner) => inner.to_json(mut out, mut at),
+            .ReverseSide(inner) => inner.to_json(mut out, mut at),
+            .Selfie(inner) => inner.to_json(mut out, mut at),
+            .File(inner) => inner.to_json(mut out, mut at),
+            .Files(inner) => inner.to_json(mut out, mut at),
+            .TranslationFile(inner) => inner.to_json(mut out, mut at),
+            .TranslationFiles(inner) => inner.to_json(mut out, mut at),
+            .Unspecified(inner) => inner.to_json(mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } {
+        PassportElementError.from_json_at(bytes, mut at, 0)?
+    }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let value = std.json.Value.from_json_at(bytes, mut at, depth)?
+        if looks_like(value, "source", "data", ["type", "field_name", "data_hash", "message"]) {
+            return .DataField(std.json.decode<PassportElementErrorDataField>(value.encode())?)
+        }
+        if looks_like(value, "source", "front_side", ["type", "file_hash", "message"]) {
+            return .FrontSide(std.json.decode<PassportElementErrorFrontSide>(value.encode())?)
+        }
+        if looks_like(value, "source", "reverse_side", ["type", "file_hash", "message"]) {
+            return .ReverseSide(std.json.decode<PassportElementErrorReverseSide>(value.encode())?)
+        }
+        if looks_like(value, "source", "selfie", ["type", "file_hash", "message"]) {
+            return .Selfie(std.json.decode<PassportElementErrorSelfie>(value.encode())?)
+        }
+        if looks_like(value, "source", "file", ["type", "file_hash", "message"]) {
+            return .File(std.json.decode<PassportElementErrorFile>(value.encode())?)
+        }
+        if looks_like(value, "source", "files", ["type", "file_hashes", "message"]) {
+            return .Files(std.json.decode<PassportElementErrorFiles>(value.encode())?)
+        }
+        if looks_like(value, "source", "translation_file", ["type", "file_hash", "message"]) {
+            return .TranslationFile(std.json.decode<PassportElementErrorTranslationFile>(value.encode())?)
+        }
+        if looks_like(value, "source", "translation_files", ["type", "file_hashes", "message"]) {
+            return .TranslationFiles(std.json.decode<PassportElementErrorTranslationFiles>(value.encode())?)
+        }
+        if looks_like(value, "source", "unspecified", ["type", "element_hash", "message"]) {
+            return .Unspecified(std.json.decode<PassportElementErrorUnspecified>(value.encode())?)
+        }
+        fail std.json.Bad { at: 0, expected: "PassportElementError", found: .Missing }
+    }
+    fn absent() -> Self fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, expected: "PassportElementError", found: .Missing }
+    }
+}

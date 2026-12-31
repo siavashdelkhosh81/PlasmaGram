@@ -1,0 +1,593 @@
+namespace plasmagram
+
+/// Describes a rich message to be sent.
+@derive(std.Json, Eq, Show)
+pub struct InputRichMessage {
+    /// Content of the rich message to send described as a list of blocks
+    @std.Json(omit_empty) pub blocks: Option<Vec<InputRichBlock>> = .None
+    /// Content of the rich message to send described using HTML formatting.
+    @std.Json(omit_empty) pub html: Option<str> = .None
+    /// Content of the rich message to send described using Markdown formatting.
+    @std.Json(omit_empty) pub markdown: Option<str> = .None
+    /// List of media that are specified in the markdown or html fields using tg://photo?id=,
+    /// tg://video?id=, tg://document?id=, and tg://audio?id= links
+    @std.Json(omit_empty) pub media: Option<Vec<InputRichMessageMedia>> = .None
+    /// Pass True if the rich message must be shown right-to-left
+    @std.Json(omit_empty) pub is_rtl: Option<bool> = .None
+    /// Pass True to skip automatic detection of entities (e.g., URLs, email addresses, username
+    /// mentions, hashtags, cashtags, bot commands, or phone numbers) in the text
+    @std.Json(omit_empty) pub skip_entity_detection: Option<bool> = .None
+}
+
+/// Describes a media element embedded in an outgoing rich message.
+@derive(std.Json, Eq, Show)
+pub struct InputRichMessageMedia {
+    /// Unique identifier of the media used in a tg://photo?id=, tg://video?id=, tg://document?id=,
+    /// or tg://audio?id= link. 1-64 characters, only A-Z, a-z, 0-9, _ and - are allowed.
+    pub id: str = ""
+    /// The media to be sent.
+    pub media: std.json.Value = std.json.Value.Null
+}
+
+/// Caption of a rich formatted block.
+@derive(std.Json, Eq, Show)
+pub struct RichBlockCaption {
+    /// Block caption
+    pub text: std.json.Value = std.json.Value.Null
+    /// Block credit which corresponds to the HTML tag \<cite>
+    @std.Json(omit_empty) pub credit: Option<std.json.Value> = .None
+}
+
+/// Cell in a table.
+@derive(std.Json, Eq, Show)
+pub struct RichBlockTableCell {
+    /// Text in the cell.
+    @std.Json(omit_empty) pub text: Option<std.json.Value> = .None
+    /// True, if the cell is a header cell
+    @std.Json(omit_empty) pub is_header: Option<bool> = .None
+    /// The number of columns the cell spans if it is bigger than 1
+    @std.Json(omit_empty) pub colspan: Option<i64> = .None
+    /// The number of rows the cell spans if it is bigger than 1
+    @std.Json(omit_empty) pub rowspan: Option<i64> = .None
+    /// Horizontal cell content alignment.
+    pub align: str = ""
+    /// Vertical cell content alignment.
+    pub valign: str = ""
+}
+
+/// An item of a list.
+@derive(std.Json, Eq, Show)
+pub struct RichBlockListItem {
+    /// Label of the item
+    pub label: str = ""
+    /// The content of the item
+    pub blocks: Vec<RichBlock> = Vec.new<RichBlock>()
+    /// True, if the item has a checkbox
+    @std.Json(omit_empty) pub has_checkbox: Option<bool> = .None
+    /// True, if the item has a checked checkbox
+    @std.Json(omit_empty) pub is_checked: Option<bool> = .None
+    /// For ordered lists, the numeric value of the item label
+    @std.Json(omit_empty) pub value: Option<i64> = .None
+    /// For ordered lists, the type of the item label; must be one of “a” for lowercase letters, “A”
+    /// for uppercase letters, “i” for lowercase Roman numerals, “I” for uppercase Roman numerals,
+    /// or “1” for decimal numbers
+    @std.Json(omit_empty) pub type: Option<str> = .None
+}
+
+/// This object represents a block in a rich formatted message.
+@derive(std.Json, Eq, Show)
+pub struct RichBlock {
+    /// Type of the block, always “paragraph”
+    pub type: str = ""
+    /// Text of the block
+    @std.Json(omit_empty) pub text: Option<std.json.Value> = .None
+    /// Relative size of the text font; 1-6, 1 is the largest, 6 is the smallest
+    @std.Json(omit_empty) pub size: Option<i64> = .None
+    /// The programming language of the text
+    @std.Json(omit_empty) pub language: Option<str> = .None
+    /// The mathematical expression in LaTeX format
+    @std.Json(omit_empty) pub expression: Option<str> = .None
+    /// The name of the anchor
+    @std.Json(omit_empty) pub name: Option<str> = .None
+    /// Items of the list
+    @std.Json(omit_empty) pub items: Option<Vec<RichBlockListItem>> = .None
+    /// Content of the block
+    @std.Json(omit_empty) pub blocks: Option<Vec<RichBlock>> = .None
+    /// Credit of the block
+    @std.Json(omit_empty) pub credit: Option<std.json.Value> = .None
+    /// Caption of the block
+    @std.Json(omit_empty) pub caption: Option<std.json.Value> = .None
+    /// Cells of the table
+    @std.Json(omit_empty) pub cells: Option<Vec<Vec<RichBlockTableCell>>> = .None
+    /// True, if the table has borders
+    @std.Json(omit_empty) pub is_bordered: Option<bool> = .None
+    /// True, if the table is striped
+    @std.Json(omit_empty) pub is_striped: Option<bool> = .None
+    /// True, if table cells have smaller indents
+    @std.Json(omit_empty) pub is_compact: Option<bool> = .None
+    /// Always shown summary of the block
+    @std.Json(omit_empty) pub summary: Option<std.json.Value> = .None
+    /// True, if the content of the block is visible by default
+    @std.Json(omit_empty) pub is_open: Option<bool> = .None
+    /// Location of the center of the map
+    @std.Json(omit_empty) pub location: Option<Location> = .None
+    /// Map zoom level
+    @std.Json(omit_empty) pub zoom: Option<i64> = .None
+    /// Expected width of the map
+    @std.Json(omit_empty) pub width: Option<i64> = .None
+    /// Expected height of the map
+    @std.Json(omit_empty) pub height: Option<i64> = .None
+    /// The animation
+    @std.Json(omit_empty) pub animation: Option<Animation> = .None
+    /// True, if the media preview is covered by a spoiler animation
+    @std.Json(omit_empty) pub has_spoiler: Option<bool> = .None
+    /// The audio
+    @std.Json(omit_empty) pub audio: Option<Audio> = .None
+    /// The document
+    @std.Json(omit_empty) pub document: Option<Document> = .None
+    /// Available sizes of the photo
+    @std.Json(omit_empty) pub photo: Option<Vec<PhotoSize>> = .None
+    /// The video
+    @std.Json(omit_empty) pub video: Option<Video> = .None
+    /// The voice note
+    @std.Json(omit_empty) pub voice_note: Option<Voice> = .None
+    /// The buttons
+    @std.Json(omit_empty) pub buttons: Option<Vec<RichMessageButton>> = .None
+    /// Horizontal alignment of the buttons.
+    @std.Json(omit_empty) pub align: Option<str> = .None
+}
+
+/// This object represents a button in a RichMessage.
+@derive(std.Json, Eq, Show)
+pub struct RichMessageButton {
+    /// HTTP or tg:// URL to be opened when the button is pressed.
+    @std.Json(omit_empty) pub url: Option<str> = .None
+    /// Text of the button.
+    pub text: std.json.Value = std.json.Value.Null
+    /// Style of the button.
+    @std.Json(omit_empty) pub style: Option<str> = .None
+    /// Data to be sent in a callback query to the bot when the button is pressed, 1-64 bytes
+    @std.Json(omit_empty) pub callback_data: Option<str> = .None
+    /// Description of the Web App that will be launched when the user presses the button.
+    @std.Json(omit_empty) pub web_app: Option<WebAppInfo> = .None
+    /// An HTTPS URL used to automatically authorize the user.
+    @std.Json(omit_empty) pub login_url: Option<LoginUrl> = .None
+    /// If set, pressing the button will prompt the user to select one of their chats, open that
+    /// chat and insert the bot's username and the specified inline query in the input field.
+    @std.Json(omit_empty) pub switch_inline_query: Option<str> = .None
+    /// If set, pressing the button will insert the bot's username and the specified inline query in
+    /// the current chat's input field.
+    @std.Json(omit_empty) pub switch_inline_query_current_chat: Option<str> = .None
+    /// If set, pressing the button will prompt the user to select one of their chats of the
+    /// specified type, open that chat and insert the bot's username and the specified inline query
+    /// in the input field.
+    @std.Json(omit_empty) pub switch_inline_query_chosen_chat: Option<SwitchInlineQueryChosenChat> = .None
+    /// A button that copies the specified text to the clipboard
+    @std.Json(omit_empty) pub copy_text: Option<CopyTextButton> = .None
+    /// If set, then the button is disabled and does nothing
+    @std.Json(omit_empty) pub disabled: Option<DisabledButton> = .None
+}
+
+/// A block containing a list of buttons that are shown in one row, corresponding to the custom HTML
+/// tag \<tg-button-row>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockButtons {
+    /// Type of the block, always “buttons”
+    pub type: str = "buttons"
+    /// List of 1-8 buttons to send
+    pub buttons: Vec<RichMessageButton> = Vec.new<RichMessageButton>()
+    /// Horizontal alignment of the buttons.
+    @std.Json(omit_empty) pub align: Option<str> = .None
+}
+
+/// An item of a list to be sent.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockListItem {
+    /// The content of the item
+    pub blocks: Vec<InputRichBlock> = Vec.new<InputRichBlock>()
+    /// Pass True if the item has a checkbox
+    @std.Json(omit_empty) pub has_checkbox: Option<bool> = .None
+    /// Pass True if the item has a checked checkbox
+    @std.Json(omit_empty) pub is_checked: Option<bool> = .None
+    /// For ordered lists, the numeric value of the item label
+    @std.Json(omit_empty) pub value: Option<i64> = .None
+    /// For ordered lists, the type of the item label; must be one of “a” for lowercase letters, “A”
+    /// for uppercase letters, “i” for lowercase Roman numerals, “I” for uppercase Roman numerals,
+    /// or “1” for decimal numbers
+    @std.Json(omit_empty) pub type: Option<str> = .None
+}
+
+/// A text paragraph, corresponding to the HTML tag \<p>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockParagraph {
+    /// Type of the block, always “paragraph”
+    pub type: str = "paragraph"
+    /// Text of the block
+    pub text: std.json.Value = std.json.Value.Null
+}
+
+/// A section heading, corresponding to the HTML tags \<h1>, \<h2>, \<h3>, \<h4>, \<h5>, or \<h6>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockSectionHeading {
+    /// Type of the block, always “heading”
+    pub type: str = "heading"
+    /// Text of the block
+    pub text: std.json.Value = std.json.Value.Null
+    /// Relative size of the text font; 1-6, 1 is the largest, 6 is the smallest
+    pub size: i64 = 0
+}
+
+/// A preformatted text block, corresponding to the nested HTML tags \<pre> and \<code>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockPreformatted {
+    /// Type of the block, always “pre”
+    pub type: str = "pre"
+    /// Text of the block
+    pub text: std.json.Value = std.json.Value.Null
+    /// The programming language of the text
+    @std.Json(omit_empty) pub language: Option<str> = .None
+}
+
+/// A footer, corresponding to the HTML tag \<footer>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockFooter {
+    /// Type of the block, always “footer”
+    pub type: str = "footer"
+    /// Text of the block
+    pub text: std.json.Value = std.json.Value.Null
+}
+
+/// A divider, corresponding to the HTML tag \<hr/>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockDivider {
+    /// Type of the block, always “divider”
+    pub type: str = "divider"
+}
+
+/// A block with a mathematical expression in LaTeX format, corresponding to the custom HTML tag
+/// \<tg-math-block>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockMathematicalExpression {
+    /// Type of the block, always “mathematical_expression”
+    pub type: str = "mathematical_expression"
+    /// The mathematical expression in LaTeX format
+    pub expression: str = ""
+}
+
+/// A block with an anchor, corresponding to the HTML tag \<a> with the attribute name.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockAnchor {
+    /// Type of the block, always “anchor”
+    pub type: str = "anchor"
+    /// The name of the anchor
+    pub name: str = ""
+}
+
+/// A list of blocks, corresponding to the HTML tag \<ul> or \<ol> with multiple nested tags \<li>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockList {
+    /// Type of the block, always “list”
+    pub type: str = "list"
+    /// Items of the list
+    pub items: Vec<InputRichBlockListItem> = Vec.new<InputRichBlockListItem>()
+}
+
+/// A block quotation, corresponding to the HTML tag \<blockquote>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockBlockQuotation {
+    /// Type of the block, always “blockquote”
+    pub type: str = "blockquote"
+    /// Content of the block
+    pub blocks: Vec<InputRichBlock> = Vec.new<InputRichBlock>()
+    /// Credit of the block
+    @std.Json(omit_empty) pub credit: Option<std.json.Value> = .None
+}
+
+/// A block quotation, corresponding to the HTML tag \<blockquote> with custom attribute
+/// "expandable".
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockExpandableBlockQuotation {
+    /// Type of the block, always “expandable_blockquote”
+    pub type: str = "expandable_blockquote"
+    /// Content of the block
+    pub blocks: Vec<InputRichBlock> = Vec.new<InputRichBlock>()
+    /// Credit of the block
+    @std.Json(omit_empty) pub credit: Option<std.json.Value> = .None
+}
+
+/// A quotation with centered text, loosely corresponding to the HTML tag \<aside>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockPullQuotation {
+    /// Type of the block, always “pullquote”
+    pub type: str = "pullquote"
+    /// Text of the block
+    pub text: std.json.Value = std.json.Value.Null
+    /// Credit of the block
+    @std.Json(omit_empty) pub credit: Option<std.json.Value> = .None
+}
+
+/// A collage, corresponding to the custom HTML tag \<tg-collage>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockCollage {
+    /// Type of the block, always “collage”
+    pub type: str = "collage"
+    /// Elements of the collage
+    pub blocks: Vec<InputRichBlock> = Vec.new<InputRichBlock>()
+    /// Caption of the block
+    @std.Json(omit_empty) pub caption: Option<RichBlockCaption> = .None
+}
+
+/// A slideshow, corresponding to the custom HTML tag \<tg-slideshow>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockSlideshow {
+    /// Type of the block, always “slideshow”
+    pub type: str = "slideshow"
+    /// Elements of the slideshow
+    pub blocks: Vec<InputRichBlock> = Vec.new<InputRichBlock>()
+    /// Caption of the block
+    @std.Json(omit_empty) pub caption: Option<RichBlockCaption> = .None
+}
+
+/// A table, corresponding to the HTML tag \<table>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockTable {
+    /// Type of the block, always “table”
+    pub type: str = "table"
+    /// Cells of the table
+    pub cells: Vec<Vec<RichBlockTableCell>> = Vec.new<Vec<RichBlockTableCell>>()
+    /// Pass True if the table has borders
+    @std.Json(omit_empty) pub is_bordered: Option<bool> = .None
+    /// Pass True if the table is striped
+    @std.Json(omit_empty) pub is_striped: Option<bool> = .None
+    /// Pass True if table cells must have smaller indents
+    @std.Json(omit_empty) pub is_compact: Option<bool> = .None
+    /// Caption of the table
+    @std.Json(omit_empty) pub caption: Option<std.json.Value> = .None
+}
+
+/// An expandable block for details disclosure, corresponding to the HTML tag \<details>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockDetails {
+    /// Type of the block, always “details”
+    pub type: str = "details"
+    /// Always shown summary of the block
+    pub summary: std.json.Value = std.json.Value.Null
+    /// Content of the block
+    pub blocks: Vec<InputRichBlock> = Vec.new<InputRichBlock>()
+    /// Pass True if the content of the block is visible by default
+    @std.Json(omit_empty) pub is_open: Option<bool> = .None
+}
+
+/// A block with a map, corresponding to the custom HTML tag \<tg-map>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockMap {
+    /// Type of the block, always “map”
+    pub type: str = "map"
+    /// Location of the center of the map
+    pub location: Location = Location {}
+    /// Map zoom level; 0-24
+    @std.Json(omit_empty) pub zoom: Option<i64> = .None
+    /// Map width; 0-10000
+    @std.Json(omit_empty) pub width: Option<i64> = .None
+    /// Map height; 0-10000
+    @std.Json(omit_empty) pub height: Option<i64> = .None
+    /// Caption of the block
+    @std.Json(omit_empty) pub caption: Option<RichBlockCaption> = .None
+}
+
+/// A block with an animation, corresponding to the HTML tag \<video>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockAnimation {
+    /// Type of the block, always “animation”
+    pub type: str = "animation"
+    /// The animation.
+    pub animation: InputMediaAnimation = InputMediaAnimation {}
+    /// Caption of the block
+    @std.Json(omit_empty) pub caption: Option<RichBlockCaption> = .None
+}
+
+/// A block with a music file, corresponding to the HTML tag \<audio>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockAudio {
+    /// Type of the block, always “audio”
+    pub type: str = "audio"
+    /// The audio.
+    pub audio: InputMediaAudio = InputMediaAudio {}
+    /// Caption of the block
+    @std.Json(omit_empty) pub caption: Option<RichBlockCaption> = .None
+}
+
+/// A block with a general file, corresponding to the custom HTML tag \<tg-document>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockDocument {
+    /// Type of the block, always “document”
+    pub type: str = "document"
+    /// The document.
+    pub document: InputMediaDocument = InputMediaDocument {}
+    /// Caption of the block
+    @std.Json(omit_empty) pub caption: Option<RichBlockCaption> = .None
+}
+
+/// A block with a photo, corresponding to the HTML tag \<img>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockPhoto {
+    /// Type of the block, always “photo”
+    pub type: str = "photo"
+    /// The photo.
+    pub photo: InputMediaPhoto = InputMediaPhoto {}
+    /// Caption of the block
+    @std.Json(omit_empty) pub caption: Option<RichBlockCaption> = .None
+}
+
+/// A block with a video, corresponding to the HTML tag \<video>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockVideo {
+    /// Type of the block, always “video”
+    pub type: str = "video"
+    /// The video.
+    pub video: InputMediaVideo = InputMediaVideo {}
+    /// Caption of the block
+    @std.Json(omit_empty) pub caption: Option<RichBlockCaption> = .None
+}
+
+/// A block with a voice note, corresponding to the HTML tag \<audio>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockVoiceNote {
+    /// Type of the block, always “voice_note”
+    pub type: str = "voice_note"
+    /// The voice note.
+    pub voice_note: InputMediaVoiceNote = InputMediaVoiceNote {}
+    /// Caption of the block
+    @std.Json(omit_empty) pub caption: Option<RichBlockCaption> = .None
+}
+
+/// A block with a “Thinking…” placeholder, corresponding to the custom HTML tag \<tg-thinking>.
+@derive(std.Json, Eq, Show)
+pub struct InputRichBlockThinking {
+    /// Type of the block, always “thinking”
+    pub type: str = "thinking"
+    /// Text of the block.
+    pub text: std.json.Value = std.json.Value.Null
+}
+
+/// This object represents a block in a rich formatted message to be sent.
+@derive(Eq, Show)
+pub enum InputRichBlock {
+    Paragraph(InputRichBlockParagraph),
+    SectionHeading(InputRichBlockSectionHeading),
+    Preformatted(InputRichBlockPreformatted),
+    Footer(InputRichBlockFooter),
+    Divider(InputRichBlockDivider),
+    MathematicalExpression(InputRichBlockMathematicalExpression),
+    Anchor(InputRichBlockAnchor),
+    List(InputRichBlockList),
+    BlockQuotation(InputRichBlockBlockQuotation),
+    ExpandableBlockQuotation(InputRichBlockExpandableBlockQuotation),
+    PullQuotation(InputRichBlockPullQuotation),
+    Collage(InputRichBlockCollage),
+    Slideshow(InputRichBlockSlideshow),
+    Table(InputRichBlockTable),
+    Details(InputRichBlockDetails),
+    Map(InputRichBlockMap),
+    Animation(InputRichBlockAnimation),
+    Audio(InputRichBlockAudio),
+    Document(InputRichBlockDocument),
+    Photo(InputRichBlockPhoto),
+    Video(InputRichBlockVideo),
+    VoiceNote(InputRichBlockVoiceNote),
+    Buttons(InputRichBlockButtons),
+    Thinking(InputRichBlockThinking),
+}
+
+impl std.Json for InputRichBlock {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .Paragraph(inner) => inner.to_json(mut out, mut at),
+            .SectionHeading(inner) => inner.to_json(mut out, mut at),
+            .Preformatted(inner) => inner.to_json(mut out, mut at),
+            .Footer(inner) => inner.to_json(mut out, mut at),
+            .Divider(inner) => inner.to_json(mut out, mut at),
+            .MathematicalExpression(inner) => inner.to_json(mut out, mut at),
+            .Anchor(inner) => inner.to_json(mut out, mut at),
+            .List(inner) => inner.to_json(mut out, mut at),
+            .BlockQuotation(inner) => inner.to_json(mut out, mut at),
+            .ExpandableBlockQuotation(inner) => inner.to_json(mut out, mut at),
+            .PullQuotation(inner) => inner.to_json(mut out, mut at),
+            .Collage(inner) => inner.to_json(mut out, mut at),
+            .Slideshow(inner) => inner.to_json(mut out, mut at),
+            .Table(inner) => inner.to_json(mut out, mut at),
+            .Details(inner) => inner.to_json(mut out, mut at),
+            .Map(inner) => inner.to_json(mut out, mut at),
+            .Animation(inner) => inner.to_json(mut out, mut at),
+            .Audio(inner) => inner.to_json(mut out, mut at),
+            .Document(inner) => inner.to_json(mut out, mut at),
+            .Photo(inner) => inner.to_json(mut out, mut at),
+            .Video(inner) => inner.to_json(mut out, mut at),
+            .VoiceNote(inner) => inner.to_json(mut out, mut at),
+            .Buttons(inner) => inner.to_json(mut out, mut at),
+            .Thinking(inner) => inner.to_json(mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } {
+        InputRichBlock.from_json_at(bytes, mut at, 0)?
+    }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let value = std.json.Value.from_json_at(bytes, mut at, depth)?
+        if looks_like(value, "type", "heading", ["text", "size"]) {
+            return .SectionHeading(std.json.decode<InputRichBlockSectionHeading>(value.encode())?)
+        }
+        if looks_like(value, "type", "details", ["summary", "blocks"]) {
+            return .Details(std.json.decode<InputRichBlockDetails>(value.encode())?)
+        }
+        if looks_like(value, "type", "paragraph", ["text"]) {
+            return .Paragraph(std.json.decode<InputRichBlockParagraph>(value.encode())?)
+        }
+        if looks_like(value, "type", "pre", ["text"]) {
+            return .Preformatted(std.json.decode<InputRichBlockPreformatted>(value.encode())?)
+        }
+        if looks_like(value, "type", "footer", ["text"]) {
+            return .Footer(std.json.decode<InputRichBlockFooter>(value.encode())?)
+        }
+        if looks_like(value, "type", "mathematical_expression", ["expression"]) {
+            return .MathematicalExpression(std.json.decode<InputRichBlockMathematicalExpression>(value.encode())?)
+        }
+        if looks_like(value, "type", "anchor", ["name"]) {
+            return .Anchor(std.json.decode<InputRichBlockAnchor>(value.encode())?)
+        }
+        if looks_like(value, "type", "list", ["items"]) {
+            return .List(std.json.decode<InputRichBlockList>(value.encode())?)
+        }
+        if looks_like(value, "type", "blockquote", ["blocks"]) {
+            return .BlockQuotation(std.json.decode<InputRichBlockBlockQuotation>(value.encode())?)
+        }
+        if looks_like(value, "type", "expandable_blockquote", ["blocks"]) {
+            return .ExpandableBlockQuotation(std.json.decode<InputRichBlockExpandableBlockQuotation>(value.encode())?)
+        }
+        if looks_like(value, "type", "pullquote", ["text"]) {
+            return .PullQuotation(std.json.decode<InputRichBlockPullQuotation>(value.encode())?)
+        }
+        if looks_like(value, "type", "collage", ["blocks"]) {
+            return .Collage(std.json.decode<InputRichBlockCollage>(value.encode())?)
+        }
+        if looks_like(value, "type", "slideshow", ["blocks"]) {
+            return .Slideshow(std.json.decode<InputRichBlockSlideshow>(value.encode())?)
+        }
+        if looks_like(value, "type", "table", ["cells"]) {
+            return .Table(std.json.decode<InputRichBlockTable>(value.encode())?)
+        }
+        if looks_like(value, "type", "map", ["location"]) {
+            return .Map(std.json.decode<InputRichBlockMap>(value.encode())?)
+        }
+        if looks_like(value, "type", "animation", ["animation"]) {
+            return .Animation(std.json.decode<InputRichBlockAnimation>(value.encode())?)
+        }
+        if looks_like(value, "type", "audio", ["audio"]) {
+            return .Audio(std.json.decode<InputRichBlockAudio>(value.encode())?)
+        }
+        if looks_like(value, "type", "document", ["document"]) {
+            return .Document(std.json.decode<InputRichBlockDocument>(value.encode())?)
+        }
+        if looks_like(value, "type", "photo", ["photo"]) {
+            return .Photo(std.json.decode<InputRichBlockPhoto>(value.encode())?)
+        }
+        if looks_like(value, "type", "video", ["video"]) {
+            return .Video(std.json.decode<InputRichBlockVideo>(value.encode())?)
+        }
+        if looks_like(value, "type", "voice_note", ["voice_note"]) {
+            return .VoiceNote(std.json.decode<InputRichBlockVoiceNote>(value.encode())?)
+        }
+        if looks_like(value, "type", "buttons", ["buttons"]) {
+            return .Buttons(std.json.decode<InputRichBlockButtons>(value.encode())?)
+        }
+        if looks_like(value, "type", "thinking", ["text"]) {
+            return .Thinking(std.json.decode<InputRichBlockThinking>(value.encode())?)
+        }
+        if looks_like(value, "type", "divider", []) {
+            return .Divider(std.json.decode<InputRichBlockDivider>(value.encode())?)
+        }
+        fail std.json.Bad { at: 0, expected: "InputRichBlock", found: .Missing }
+    }
+    fn absent() -> Self fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, expected: "InputRichBlock", found: .Missing }
+    }
+}

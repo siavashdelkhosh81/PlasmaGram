@@ -1,0 +1,236 @@
+namespace plasmagram
+
+/// Builds answers to inline queries.
+///
+/// Each `of_` function makes one kind of answer. Set optional fields on it directly, and call
+/// `sending` to have Telegram send your own message in place of the media.
+@derive(Copy)
+pub struct InlineAnswer {}
+
+/// A link to an article or web page.
+pub fn InlineAnswer.of_article(
+    id: str,
+    title: str,
+    move content: InputMessageContent,
+) -> InlineQueryResultArticle {
+    InlineQueryResultArticle {
+        id: id.clone(),
+        title: title.clone(),
+        input_message_content: move content,
+    }
+}
+
+/// A page with an embedded video player. It has to send a message of your own.
+pub fn InlineAnswer.of_html_video(
+    id: str,
+    title: str,
+    video_url: str,
+    thumbnail_url: str,
+    move content: InputMessageContent,
+) -> InlineQueryResultVideo {
+    InlineQueryResultVideo {
+        id: id.clone(),
+        title: title.clone(),
+        video_url: video_url.clone(),
+        thumbnail_url: thumbnail_url.clone(),
+        mime_type: "text/html",
+        input_message_content: .Some(move content),
+    }
+}
+
+/// An MP3 file.
+pub fn InlineAnswer.of_audio(id: str, title: str, audio_url: str) -> InlineQueryResultAudio {
+    InlineQueryResultAudio { id: id.clone(), title: title.clone(), audio_url: audio_url.clone() }
+}
+
+/// An MP3 file that is already on Telegram.
+pub fn InlineAnswer.of_cached_audio(id: str, audio_file_id: str) -> InlineQueryResultCachedAudio {
+    InlineQueryResultCachedAudio { id: id.clone(), audio_file_id: audio_file_id.clone() }
+}
+
+/// A phone contact.
+pub fn InlineAnswer.of_contact(
+    id: str,
+    phone_number: str,
+    first_name: str,
+) -> InlineQueryResultContact {
+    InlineQueryResultContact {
+        id: id.clone(),
+        phone_number: phone_number.clone(),
+        first_name: first_name.clone(),
+    }
+}
+
+/// A PDF file.
+pub fn InlineAnswer.of_pdf(id: str, title: str, document_url: str) -> InlineQueryResultDocument {
+    InlineQueryResultDocument {
+        id: id.clone(),
+        title: title.clone(),
+        document_url: document_url.clone(),
+        mime_type: "application/pdf",
+    }
+}
+
+/// A ZIP file.
+pub fn InlineAnswer.of_zip(id: str, title: str, document_url: str) -> InlineQueryResultDocument {
+    InlineQueryResultDocument {
+        id: id.clone(),
+        title: title.clone(),
+        document_url: document_url.clone(),
+        mime_type: "application/zip",
+    }
+}
+
+/// A file that is already on Telegram.
+pub fn InlineAnswer.of_cached_document(
+    id: str,
+    title: str,
+    document_file_id: str,
+) -> InlineQueryResultCachedDocument {
+    InlineQueryResultCachedDocument {
+        id: id.clone(),
+        title: title.clone(),
+        document_file_id: document_file_id.clone(),
+    }
+}
+
+/// A game.
+pub fn InlineAnswer.of_game(id: str, game_short_name: str) -> InlineQueryResultGame {
+    InlineQueryResultGame { id: id.clone(), game_short_name: game_short_name.clone() }
+}
+
+/// An animated GIF.
+pub fn InlineAnswer.of_gif(id: str, gif_url: str, thumbnail_url: str) -> InlineQueryResultGif {
+    InlineQueryResultGif {
+        id: id.clone(),
+        gif_url: gif_url.clone(),
+        thumbnail_url: thumbnail_url.clone(),
+    }
+}
+
+/// A GIF that is already on Telegram.
+pub fn InlineAnswer.of_cached_gif(id: str, gif_file_id: str) -> InlineQueryResultCachedGif {
+    InlineQueryResultCachedGif { id: id.clone(), gif_file_id: gif_file_id.clone() }
+}
+
+/// A point on a map.
+pub fn InlineAnswer.of_location(
+    id: str,
+    title: str,
+    latitude: f64,
+    longitude: f64,
+) -> InlineQueryResultLocation {
+    InlineQueryResultLocation {
+        id: id.clone(),
+        title: title.clone(),
+        latitude: latitude,
+        longitude: longitude,
+    }
+}
+
+/// A silent MP4 animation.
+pub fn InlineAnswer.of_mpeg4_gif(
+    id: str,
+    mpeg4_url: str,
+    thumbnail_url: str,
+) -> InlineQueryResultMpeg4Gif {
+    InlineQueryResultMpeg4Gif {
+        id: id.clone(),
+        mpeg4_url: mpeg4_url.clone(),
+        thumbnail_url: thumbnail_url.clone(),
+    }
+}
+
+/// A silent MP4 animation that is already on Telegram.
+pub fn InlineAnswer.of_cached_mpeg4_gif(
+    id: str,
+    mpeg4_file_id: str,
+) -> InlineQueryResultCachedMpeg4Gif {
+    InlineQueryResultCachedMpeg4Gif { id: id.clone(), mpeg4_file_id: mpeg4_file_id.clone() }
+}
+
+/// A photo. Its thumbnail is the photo itself until you set `thumbnail_url`.
+pub fn InlineAnswer.of_photo(id: str, photo_url: str) -> InlineQueryResultPhoto {
+    InlineQueryResultPhoto {
+        id: id.clone(),
+        photo_url: photo_url.clone(),
+        thumbnail_url: photo_url.clone(),
+    }
+}
+
+/// A photo that is already on Telegram.
+pub fn InlineAnswer.of_cached_photo(id: str, photo_file_id: str) -> InlineQueryResultCachedPhoto {
+    InlineQueryResultCachedPhoto { id: id.clone(), photo_file_id: photo_file_id.clone() }
+}
+
+/// A sticker that is already on Telegram.
+pub fn InlineAnswer.of_cached_sticker(
+    id: str,
+    sticker_file_id: str,
+) -> InlineQueryResultCachedSticker {
+    InlineQueryResultCachedSticker { id: id.clone(), sticker_file_id: sticker_file_id.clone() }
+}
+
+/// A named place.
+pub fn InlineAnswer.of_venue(
+    id: str,
+    title: str,
+    latitude: f64,
+    longitude: f64,
+    address: str,
+) -> InlineQueryResultVenue {
+    InlineQueryResultVenue {
+        id: id.clone(),
+        title: title.clone(),
+        latitude: latitude,
+        longitude: longitude,
+        address: address.clone(),
+    }
+}
+
+/// An MP4 video.
+pub fn InlineAnswer.of_mp4_video(
+    id: str,
+    title: str,
+    video_url: str,
+    thumbnail_url: str,
+) -> InlineQueryResultVideo {
+    InlineQueryResultVideo {
+        id: id.clone(),
+        title: title.clone(),
+        video_url: video_url.clone(),
+        thumbnail_url: thumbnail_url.clone(),
+        mime_type: "video/mp4",
+    }
+}
+
+/// A video that is already on Telegram.
+pub fn InlineAnswer.of_cached_video(
+    id: str,
+    title: str,
+    video_file_id: str,
+) -> InlineQueryResultCachedVideo {
+    InlineQueryResultCachedVideo {
+        id: id.clone(),
+        title: title.clone(),
+        video_file_id: video_file_id.clone(),
+    }
+}
+
+/// A voice message.
+pub fn InlineAnswer.of_voice(id: str, title: str, voice_url: str) -> InlineQueryResultVoice {
+    InlineQueryResultVoice { id: id.clone(), title: title.clone(), voice_url: voice_url.clone() }
+}
+
+/// A voice message that is already on Telegram.
+pub fn InlineAnswer.of_cached_voice(
+    id: str,
+    title: str,
+    voice_file_id: str,
+) -> InlineQueryResultCachedVoice {
+    InlineQueryResultCachedVoice {
+        id: id.clone(),
+        title: title.clone(),
+        voice_file_id: voice_file_id.clone(),
+    }
+}

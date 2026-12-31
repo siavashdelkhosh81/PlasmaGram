@@ -1,0 +1,156 @@
+namespace plasmagram
+
+test "an event holds the update and the bot's account" {
+    let update = Update { update_id: 3 }
+    let event = Event { update: update.clone(), account: test_account() }
+    assert event.update == update
+    assert event.account == test_account()
+}
+
+test "each kind of update has a shortcut" {
+    let event = full_event()?
+    let update = event.update.clone()
+    assert event.message() == update.message
+    assert event.edited_message() == unnest(update.edited_message)
+    assert event.channel_post() == unnest(update.channel_post)
+    assert event.edited_channel_post() == unnest(update.edited_channel_post)
+    assert event.business_connection() == update.business_connection
+    assert event.business_message() == unnest(update.business_message)
+    assert event.edited_business_message() == unnest(update.edited_business_message)
+    assert event.deleted_business_messages() == update.deleted_business_messages
+    assert event.message_reaction() == update.message_reaction
+    assert event.message_reaction_count() == update.message_reaction_count
+    assert event.inline_query() == update.inline_query
+    assert event.chosen_inline_result() == update.chosen_inline_result
+    assert event.callback_query() == update.callback_query
+    assert event.shipping_query() == update.shipping_query
+    assert event.pre_checkout_query() == update.pre_checkout_query
+    assert event.poll() == update.poll
+    assert event.poll_answer() == update.poll_answer
+    assert event.my_chat_member() == update.my_chat_member
+    assert event.chat_member() == update.chat_member
+    assert event.managed_bot() == update.managed_bot
+    assert event.chat_join_request() == update.chat_join_request
+    assert event.chat_boost() == update.chat_boost
+    assert event.removed_chat_boost() == update.removed_chat_boost
+    assert event.subscription() == update.subscription
+}
+
+test "any_message finds the message in every kind of update" {
+    let message = only("message")?.update.message
+    for kind in [
+        "message", "edited_message", "channel_post", "edited_channel_post", "business_message",
+        "edited_business_message",
+    ] {
+        assert only(kind)?.any_message() == message
+    }
+    let pressed = only("callback_query")?
+    assert must(pressed.any_message())?.from == .Some(User { id: -999, ..the_user() })
+}
+
+test "any_chat finds the chat in every kind of update" {
+    for kind in [
+        "message", "deleted_business_messages", "message_reaction", "message_reaction_count",
+        "my_chat_member", "chat_member", "chat_join_request", "chat_boost",
+        "removed_chat_boost",
+    ] {
+        assert only(kind)?.any_chat() == .Some(the_chat())
+    }
+}
+
+test "sender_chat finds the chat a message was sent as" {
+    assert only("message")?.sender_chat() == .Some(the_chat())
+}
+
+test "sender finds the user in every kind of update" {
+    for kind in [
+        "business_connection", "managed_bot", "chat_boost", "removed_chat_boost",
+        "subscription", "callback_query", "message", "inline_query", "chosen_inline_result",
+        "shipping_query", "pre_checkout_query", "my_chat_member", "chat_member",
+        "chat_join_request",
+    ] {
+        assert only(kind)?.sender() == .Some(the_user())
+    }
+    // Reactions of an anonymous admin come without a user.
+    assert only("message_reaction")?.sender() == .None
+}
+
+test "any_message_id finds the id of the message" {
+    assert only("message")?.any_message_id() == .Some(5)
+    assert only("message_reaction")?.any_message_id() == .Some(2)
+    assert only("message_reaction_count")?.any_message_id() == .Some(3)
+}
+
+test "any_chat_id finds the id of the chat" {
+    assert only("message")?.any_chat_id() == .Some(100)
+    assert only("business_connection")?.any_chat_id() == .Some(42)
+}
+
+test "any_inline_message_id finds the id of the inline message" {
+    assert only("callback_query")?.any_inline_message_id() == .Some("y")
+    assert only("chosen_inline_result")?.any_inline_message_id() == .Some("x")
+}
+
+test "any_business_connection_id finds the id of the connection" {
+    assert only("message")?.any_business_connection_id() == .None
+    assert only("business_connection")?.any_business_connection_id() == .Some("conn")
+    assert only("deleted_business_messages")?.any_business_connection_id() == .Some("conn")
+}
+
+// These tests are about types. The type written on each `let` is the
+// check here: the test compiles only if it is right.
+test "each shortcut has the type of its kind of update" {
+    let event = Event { update: Update {}, account: test_account() }
+    let message: Option<Message> = event.message()
+    assert message == .None
+    let edited_message: Option<Message> = event.edited_message()
+    assert edited_message == .None
+    let channel_post: Option<Message> = event.channel_post()
+    assert channel_post == .None
+    let edited_channel_post: Option<Message> = event.edited_channel_post()
+    assert edited_channel_post == .None
+    let business_connection: Option<BusinessConnection> = event.business_connection()
+    assert business_connection == .None
+    let business_message: Option<Message> = event.business_message()
+    assert business_message == .None
+    let edited_business_message: Option<Message> = event.edited_business_message()
+    assert edited_business_message == .None
+    let deleted_business_messages: Option<BusinessMessagesDeleted> = event.deleted_business_messages()
+    assert deleted_business_messages == .None
+    let guest_message: Option<Message> = event.guest_message()
+    assert guest_message == .None
+    let message_reaction: Option<MessageReactionUpdated> = event.message_reaction()
+    assert message_reaction == .None
+    let message_reaction_count: Option<MessageReactionCountUpdated> = event.message_reaction_count()
+    assert message_reaction_count == .None
+    let inline_query: Option<InlineQuery> = event.inline_query()
+    assert inline_query == .None
+    let chosen_inline_result: Option<ChosenInlineResult> = event.chosen_inline_result()
+    assert chosen_inline_result == .None
+    let callback_query: Option<CallbackQuery> = event.callback_query()
+    assert callback_query == .None
+    let shipping_query: Option<ShippingQuery> = event.shipping_query()
+    assert shipping_query == .None
+    let pre_checkout_query: Option<PreCheckoutQuery> = event.pre_checkout_query()
+    assert pre_checkout_query == .None
+    let poll: Option<Poll> = event.poll()
+    assert poll == .None
+    let poll_answer: Option<PollAnswer> = event.poll_answer()
+    assert poll_answer == .None
+    let my_chat_member: Option<ChatMemberUpdated> = event.my_chat_member()
+    assert my_chat_member == .None
+    let chat_member: Option<ChatMemberUpdated> = event.chat_member()
+    assert chat_member == .None
+    let managed_bot: Option<ManagedBotUpdated> = event.managed_bot()
+    assert managed_bot == .None
+    let chat_join_request: Option<ChatJoinRequest> = event.chat_join_request()
+    assert chat_join_request == .None
+    let chat_boost: Option<ChatBoostUpdated> = event.chat_boost()
+    assert chat_boost == .None
+    let removed_chat_boost: Option<ChatBoostRemoved> = event.removed_chat_boost()
+    assert removed_chat_boost == .None
+    let purchased_paid_media: Option<PaidMediaPurchased> = event.purchased_paid_media()
+    assert purchased_paid_media == .None
+    let subscription: Option<BotSubscriptionUpdated> = event.subscription()
+    assert subscription == .None
+}

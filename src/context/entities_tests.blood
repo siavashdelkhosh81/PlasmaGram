@@ -1,0 +1,36 @@
+namespace plasmagram
+
+test "marked_texts cuts out the marked parts of a message" {
+    let command = MessageEntity { type: "bot_command", offset: 0, length: 6 }
+    let email = MessageEntity { type: "email", offset: 7, length: 14 }
+    let message = Message {
+        text: .Some("/start some@email.com"),
+        entities: .Some([command.clone(), email.clone()]),
+    }
+    let event = event_of(Update { message: .Some(message) })
+    let marked_command = MarkedText { entity: command, text: "/start" }
+    let marked_email = MarkedText { entity: email, text: "some@email.com" }
+    assert event.marked_texts([]) == [marked_command, marked_email.clone()]
+    assert event.marked_texts(["email"]) == [marked_email]
+}
+
+test "marked_texts is empty when nothing is marked" {
+    assert text_event("/start some@email.com").marked_texts([]) == []
+    assert event_of(Update { message: .Some(Message {}) }).marked_texts([]) == []
+    assert event_of(Update {}).marked_texts([]) == []
+}
+
+test "marked_texts looks at the caption of a photo" {
+    let email = MessageEntity { type: "email", offset: 0, length: 14 }
+    let message = Message { caption: .Some("some@email.com"), caption_entities: .Some([email.clone()]) }
+    let event = event_of(Update { message: .Some(message) })
+    assert event.marked_texts([]) == [MarkedText { entity: email, text: "some@email.com" }]
+}
+
+test "marked_texts counts offsets the way Telegram does" {
+    // Telegram counts an emoji as two units.
+    let link = MessageEntity { type: "url", offset: 3, length: 4 }
+    let message = Message { text: .Some("👍 a.io!"), entities: .Some([link.clone()]) }
+    let event = event_of(Update { message: .Some(message) })
+    assert event.marked_texts(["url"]) == [MarkedText { entity: link, text: "a.io" }]
+}

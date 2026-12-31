@@ -1,0 +1,24 @@
+namespace plasmagram
+
+test "a network failure names the method" {
+    let failure = Unreachable.from_trouble("method", NetworkTrouble {}, false)
+    assert "$failure" == "Network request for 'method' failed!"
+}
+
+test "a network failure tells the status of the answer" {
+    let trouble = NetworkTrouble { status: .Some(("STAT", "status text")), detail: "info" }
+    let failure = Unreachable.from_trouble("method", trouble, false)
+    assert "$failure" == "Network request for 'method' failed! (STAT: status text)"
+}
+
+test "a network failure tells private details when asked to" {
+    let trouble = NetworkTrouble { detail: "info" }
+    assert "${Unreachable.from_trouble("method", trouble, true)}" == "Network request for 'method' failed! info"
+    assert "${Unreachable.from_trouble("method", trouble, false)}" == "Network request for 'method' failed!"
+}
+
+test "a network failure tells the status and private details" {
+    let trouble = NetworkTrouble { status: .Some(("STAT", "status text")), detail: "info" }
+    let failure = Unreachable.from_trouble("method", trouble, true)
+    assert "$failure" == "Network request for 'method' failed! (STAT: status text) info"
+}

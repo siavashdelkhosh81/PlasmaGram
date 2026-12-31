@@ -1,0 +1,46 @@
+namespace plasmagram
+
+// A call can travel in the answer to Telegram. The handler runs in a task of its own, and tells the
+// hook about that call, or that it is done.
+
+enum HookSignal {
+    /// The body of the answer: a call for Telegram to run.
+    Reply(str)
+    Done
+    TimedOut
+}
+
+/// Makes a call as part of the answer to Telegram, which saves a request. You do not get its result.
+///
+/// Without a hook, or when the answer is out already, it is a normal call. So is a call with a file.
+pub fn Flow.call_in_answer(
+    mut flow: Flow,
+    method: str,
+    move payload: Payload,
+) needs { Robot, Telegram } fails { CallFailed } {
+    if flow.answer_ticket != 0 && !payload.has_upload() {
+        if Robot.offer_answer(flow.answer_ticket, answer_body(method, payload)) { return }
+    }
+    let _ = Telegram.call(method, payload)?
+}
+
+priv fn next_signal(
+    signals: std.sync.Channel<HookSignal>,
+    patience: std.time.Duration,
+) -> HookSignal needs { std.tasks.Tasks } {
+    try {
+        with_timeout(patience) { signals.recv()? }
+    } catch {
+        std.tasks.Timeout { .. } => .TimedOut,
+        std.sync.ChannelClosed { .. } => .Done,
+    }
+}
+
+/// The call as Telegram wants it in an answer: its parameters, and the name of the method.
+priv fn answer_body(method: str, payload: Payload) -> str {
+    let fields: Vec<(str, Payload)> = [("method", .Text(method.clone()))]
+    if payload is .Object(given) {
+        for (name, value) in given { fields.push((name.clone(), value.clone())) }
+    }
+    Payload.Object(move fields).to_json_text()
+}

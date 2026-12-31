@@ -1,0 +1,623 @@
+namespace plasmagram
+
+/// This object describes a sticker to be added to a sticker set.
+@derive(std.Json, Eq, Show)
+pub struct InputSticker {
+    /// The added sticker.
+    pub sticker: MediaFile = .Stored("")
+    /// Format of the added sticker, must be one of “static” for a .WEBP or .PNG image, “animated”
+    /// for a .TGS animation, “video” for a .WEBM video
+    pub format: str = ""
+    /// List of 1-20 emoji associated with the sticker
+    pub emoji_list: Vec<str> = Vec.new<str>()
+    /// Position where the mask should be placed on faces.
+    @std.Json(omit_empty) pub mask_position: Option<MaskPosition> = .None
+    /// List of 0-20 search keywords for the sticker with total length of up to 64 characters.
+    @std.Json(omit_empty) pub keywords: Option<Vec<str>> = .None
+}
+
+/// Represents an animation file (GIF or H.264/MPEG-4 AVC video without sound) to be sent.
+@derive(std.Json, Eq, Show)
+pub struct InputMediaAnimation {
+    /// Type of the media, must be animation
+    pub type: str = "animation"
+    /// File to send.
+    pub media: MediaFile = .Stored("")
+    /// Thumbnail of the file sent; can be ignored if thumbnail generation for the file is supported
+    /// server-side.
+    @std.Json(omit_empty) pub thumbnail: Option<MediaFile> = .None
+    /// Caption of the animation to be sent, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Pass True if the caption must be shown above the message media
+    @std.Json(omit_empty) pub show_caption_above_media: Option<bool> = .None
+    /// Mode for parsing entities in the animation caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Animation width
+    @std.Json(omit_empty) pub width: Option<i64> = .None
+    /// Animation height
+    @std.Json(omit_empty) pub height: Option<i64> = .None
+    /// Animation duration in seconds
+    @std.Json(omit_empty) pub duration: Option<i64> = .None
+    /// Pass True if the photo needs to be covered with a spoiler animation
+    @std.Json(omit_empty) pub has_spoiler: Option<bool> = .None
+}
+
+/// Represents an audio file to be treated as music to be sent.
+@derive(std.Json, Eq, Show)
+pub struct InputMediaAudio {
+    /// Type of the media, must be audio
+    pub type: str = "audio"
+    /// File to send.
+    pub media: MediaFile = .Stored("")
+    /// Thumbnail of the file sent; can be ignored if thumbnail generation for the file is supported
+    /// server-side.
+    @std.Json(omit_empty) pub thumbnail: Option<MediaFile> = .None
+    /// Caption of the audio to be sent, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Mode for parsing entities in the audio caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Duration of the audio in seconds
+    @std.Json(omit_empty) pub duration: Option<i64> = .None
+    /// Performer of the audio
+    @std.Json(omit_empty) pub performer: Option<str> = .None
+    /// Title of the audio
+    @std.Json(omit_empty) pub title: Option<str> = .None
+}
+
+/// Represents a general file to be sent.
+@derive(std.Json, Eq, Show)
+pub struct InputMediaDocument {
+    /// Type of the media, must be document
+    pub type: str = "document"
+    /// File to send.
+    pub media: MediaFile = .Stored("")
+    /// Thumbnail of the file sent; can be ignored if thumbnail generation for the file is supported
+    /// server-side.
+    @std.Json(omit_empty) pub thumbnail: Option<MediaFile> = .None
+    /// Caption of the document to be sent, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Mode for parsing entities in the document caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Disables automatic server-side content type detection for files uploaded using
+    /// multipart/form-data.
+    @std.Json(omit_empty) pub disable_content_type_detection: Option<bool> = .None
+}
+
+/// Represents an HTTP link to be sent.
+@derive(std.Json, Eq, Show)
+pub struct InputMediaLink {
+    /// Type of the media, must be link
+    pub type: str = "link"
+    /// HTTP URL of the link
+    pub url: str = ""
+}
+
+/// Represents a live photo to be sent.
+@derive(std.Json, Eq, Show)
+pub struct InputMediaLivePhoto {
+    /// Type of the media, must be live_photo
+    pub type: str = "live_photo"
+    /// Video of the live photo to send.
+    pub media: MediaFile = .Stored("")
+    /// The static photo to send.
+    pub photo: MediaFile = .Stored("")
+    /// Caption of the live photo to be sent, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Mode for parsing entities in the live photo caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Pass True if the caption must be shown above the message media
+    @std.Json(omit_empty) pub show_caption_above_media: Option<bool> = .None
+    /// Pass True if the live photo needs to be covered with a spoiler animation
+    @std.Json(omit_empty) pub has_spoiler: Option<bool> = .None
+}
+
+/// Represents a location to be sent.
+@derive(std.Json, Eq, Show)
+pub struct InputMediaLocation {
+    /// Type of the media, must be location
+    pub type: str = "location"
+    /// Latitude of the location
+    pub latitude: f64 = 0.0
+    /// Longitude of the location
+    pub longitude: f64 = 0.0
+    /// The radius of uncertainty for the location, measured in meters; 0-1500
+    @std.Json(omit_empty) pub horizontal_accuracy: Option<f64> = .None
+}
+
+/// Represents a photo to be sent.
+@derive(std.Json, Eq, Show)
+pub struct InputMediaPhoto {
+    /// Type of the media, must be photo
+    pub type: str = "photo"
+    /// File to send.
+    pub media: MediaFile = .Stored("")
+    /// Caption of the photo to be sent, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Pass True if the caption must be shown above the message media
+    @std.Json(omit_empty) pub show_caption_above_media: Option<bool> = .None
+    /// Mode for parsing entities in the photo caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Pass True if the photo needs to be covered with a spoiler animation
+    @std.Json(omit_empty) pub has_spoiler: Option<bool> = .None
+}
+
+/// Represents a sticker file to be sent.
+@derive(std.Json, Eq, Show)
+pub struct InputMediaSticker {
+    /// Type of the media, must be sticker
+    pub type: str = "sticker"
+    /// File to send.
+    pub media: MediaFile = .Stored("")
+    /// Emoji associated with the sticker; only for just uploaded stickers
+    @std.Json(omit_empty) pub emoji: Option<str> = .None
+}
+
+/// Represents a venue to be sent.
+@derive(std.Json, Eq, Show)
+pub struct InputMediaVenue {
+    /// Type of the media, must be venue
+    pub type: str = "venue"
+    /// Latitude of the location
+    pub latitude: f64 = 0.0
+    /// Longitude of the location
+    pub longitude: f64 = 0.0
+    /// Name of the venue
+    pub title: str = ""
+    /// Address of the venue
+    pub address: str = ""
+    /// Foursquare identifier of the venue
+    @std.Json(omit_empty) pub foursquare_id: Option<str> = .None
+    /// Foursquare type of the venue, if known. (For example, “arts_entertainment/default”,
+    /// “arts_entertainment/aquarium” or “food/icecream”.)
+    @std.Json(omit_empty) pub foursquare_type: Option<str> = .None
+    /// Google Places identifier of the venue
+    @std.Json(omit_empty) pub google_place_id: Option<str> = .None
+    /// Google Places type of the venue. (See supported types.)
+    @std.Json(omit_empty) pub google_place_type: Option<str> = .None
+}
+
+/// Represents a video to be sent.
+@derive(std.Json, Eq, Show)
+pub struct InputMediaVideo {
+    /// Type of the media, must be video
+    pub type: str = "video"
+    /// File to send.
+    pub media: MediaFile = .Stored("")
+    /// Thumbnail of the file sent; can be ignored if thumbnail generation for the file is supported
+    /// server-side.
+    @std.Json(omit_empty) pub thumbnail: Option<MediaFile> = .None
+    /// Cover for the video in the message.
+    @std.Json(omit_empty) pub cover: Option<MediaFile> = .None
+    /// Start timestamp for the video in the message
+    @std.Json(omit_empty) pub start_timestamp: Option<i64> = .None
+    /// Caption of the video to be sent, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Pass True if the caption must be shown above the message media
+    @std.Json(omit_empty) pub show_caption_above_media: Option<bool> = .None
+    /// Mode for parsing entities in the video caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Video width
+    @std.Json(omit_empty) pub width: Option<i64> = .None
+    /// Video height
+    @std.Json(omit_empty) pub height: Option<i64> = .None
+    /// Video duration in seconds
+    @std.Json(omit_empty) pub duration: Option<i64> = .None
+    /// Pass True if the uploaded video is suitable for streaming
+    @std.Json(omit_empty) pub supports_streaming: Option<bool> = .None
+    /// Pass True if the photo needs to be covered with a spoiler animation
+    @std.Json(omit_empty) pub has_spoiler: Option<bool> = .None
+}
+
+/// Represents a voice message file to be sent.
+@derive(std.Json, Eq, Show)
+pub struct InputMediaVoiceNote {
+    /// Type of the media, must be voice_note
+    pub type: str = "voice_note"
+    /// File to send.
+    pub media: MediaFile = .Stored("")
+    /// Caption of the voice message to be sent, 0-1024 characters after entities parsing
+    @std.Json(omit_empty) pub caption: Option<str> = .None
+    /// Mode for parsing entities in the voice message caption.
+    @std.Json(omit_empty) pub parse_mode: Option<str> = .None
+    /// List of special entities that appear in the caption, which can be specified instead of
+    /// parse_mode
+    @std.Json(omit_empty) pub caption_entities: Option<Vec<MessageEntity>> = .None
+    /// Duration of the voice message in seconds
+    @std.Json(omit_empty) pub duration: Option<i64> = .None
+}
+
+/// This object contains information about one answer option in a poll to send.
+@derive(std.Json, Eq, Show)
+pub struct InputPollOption {
+    /// Option text, 1-100 characters
+    pub text: str = ""
+    /// Mode for parsing entities in the text.
+    @std.Json(omit_empty) pub text_parse_mode: Option<str> = .None
+    /// A list of special entities that appear in the poll option text.
+    @std.Json(omit_empty) pub text_entities: Option<Vec<MessageEntity>> = .None
+    /// Media added to the poll option
+    @std.Json(omit_empty) pub media: Option<InputPollOptionMedia> = .None
+}
+
+/// The paid media to send is a live photo.
+@derive(std.Json, Eq, Show)
+pub struct InputPaidMediaLivePhoto {
+    /// Type of the media, must be live_photo
+    pub type: str = "live_photo"
+    /// Video of the live photo to send.
+    pub media: MediaFile = .Stored("")
+    /// The static photo to send.
+    pub photo: MediaFile = .Stored("")
+}
+
+/// The paid media to send is a photo.
+@derive(std.Json, Eq, Show)
+pub struct InputPaidMediaPhoto {
+    /// Type of the media, must be photo
+    pub type: str = "photo"
+    /// File to send.
+    pub media: MediaFile = .Stored("")
+}
+
+/// The paid media to send is a video.
+@derive(std.Json, Eq, Show)
+pub struct InputPaidMediaVideo {
+    /// Type of the media, must be video
+    pub type: str = "video"
+    /// File to send.
+    pub media: MediaFile = .Stored("")
+    /// Thumbnail of the file sent; can be ignored if thumbnail generation for the file is supported
+    /// server-side.
+    @std.Json(omit_empty) pub thumbnail: Option<MediaFile> = .None
+    /// Cover for the video in the message.
+    @std.Json(omit_empty) pub cover: Option<MediaFile> = .None
+    /// Start timestamp for the video in the message
+    @std.Json(omit_empty) pub start_timestamp: Option<i64> = .None
+    /// Video width
+    @std.Json(omit_empty) pub width: Option<i64> = .None
+    /// Video height
+    @std.Json(omit_empty) pub height: Option<i64> = .None
+    /// Video duration in seconds
+    @std.Json(omit_empty) pub duration: Option<i64> = .None
+    /// Pass True if the uploaded video is suitable for streaming
+    @std.Json(omit_empty) pub supports_streaming: Option<bool> = .None
+}
+
+/// A static profile photo in the .JPG format.
+@derive(std.Json, Eq, Show)
+pub struct InputProfilePhotoStatic {
+    /// Type of the profile photo, must be “static”
+    pub type: str = "static"
+    /// The static profile photo. Telegram takes only a `.New` file here.
+    pub photo: MediaFile = .Stored("")
+}
+
+/// An animated profile photo in the MPEG4 format.
+@derive(std.Json, Eq, Show)
+pub struct InputProfilePhotoAnimated {
+    /// Type of the profile photo, must be “animated”
+    pub type: str = "animated"
+    /// The animated profile photo. Telegram takes only a `.New` file here.
+    pub animation: MediaFile = .Stored("")
+    /// Timestamp in seconds of the frame that will be used as the static profile photo.
+    @std.Json(omit_empty) pub main_frame_timestamp: Option<f64> = .None
+}
+
+/// Describes a photo to post as a story.
+@derive(std.Json, Eq, Show)
+pub struct InputStoryContentPhoto {
+    /// Type of the content, must be “photo”
+    pub type: str = "photo"
+    /// The photo to post as a story. Telegram takes only a `.New` file here.
+    pub photo: MediaFile = .Stored("")
+}
+
+/// Describes a video to post as a story.
+@derive(std.Json, Eq, Show)
+pub struct InputStoryContentVideo {
+    /// Type of the content, must be “video”
+    pub type: str = "video"
+    /// The video to post as a story. Telegram takes only a `.New` file here.
+    pub video: MediaFile = .Stored("")
+    /// Precise duration of the video in seconds; 0-60
+    @std.Json(omit_empty) pub duration: Option<f64> = .None
+    /// Timestamp in seconds of the frame that will be used as the static cover for the story.
+    @std.Json(omit_empty) pub cover_frame_timestamp: Option<f64> = .None
+    /// Pass True if the video has no sound
+    @std.Json(omit_empty) pub is_animation: Option<bool> = .None
+}
+
+/// This object represents the content of a media message to be sent.
+@derive(Eq, Show)
+pub enum InputMedia {
+    Animation(InputMediaAnimation),
+    Audio(InputMediaAudio),
+    Document(InputMediaDocument),
+    LivePhoto(InputMediaLivePhoto),
+    Photo(InputMediaPhoto),
+    Video(InputMediaVideo),
+}
+
+impl std.Json for InputMedia {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .Animation(inner) => inner.to_json(mut out, mut at),
+            .Audio(inner) => inner.to_json(mut out, mut at),
+            .Document(inner) => inner.to_json(mut out, mut at),
+            .LivePhoto(inner) => inner.to_json(mut out, mut at),
+            .Photo(inner) => inner.to_json(mut out, mut at),
+            .Video(inner) => inner.to_json(mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } {
+        InputMedia.from_json_at(bytes, mut at, 0)?
+    }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let value = std.json.Value.from_json_at(bytes, mut at, depth)?
+        if looks_like(value, "type", "live_photo", ["media", "photo"]) {
+            return .LivePhoto(std.json.decode<InputMediaLivePhoto>(value.encode())?)
+        }
+        if looks_like(value, "type", "animation", ["media"]) {
+            return .Animation(std.json.decode<InputMediaAnimation>(value.encode())?)
+        }
+        if looks_like(value, "type", "audio", ["media"]) {
+            return .Audio(std.json.decode<InputMediaAudio>(value.encode())?)
+        }
+        if looks_like(value, "type", "document", ["media"]) {
+            return .Document(std.json.decode<InputMediaDocument>(value.encode())?)
+        }
+        if looks_like(value, "type", "photo", ["media"]) {
+            return .Photo(std.json.decode<InputMediaPhoto>(value.encode())?)
+        }
+        if looks_like(value, "type", "video", ["media"]) {
+            return .Video(std.json.decode<InputMediaVideo>(value.encode())?)
+        }
+        fail std.json.Bad { at: 0, expected: "InputMedia", found: .Missing }
+    }
+    fn absent() -> Self fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, expected: "InputMedia", found: .Missing }
+    }
+}
+
+/// This object represents the content of a poll description or a quiz explanation to be sent.
+@derive(Eq, Show)
+pub enum InputPollMedia {
+    Animation(InputMediaAnimation),
+    Audio(InputMediaAudio),
+    Document(InputMediaDocument),
+    LivePhoto(InputMediaLivePhoto),
+    Location(InputMediaLocation),
+    Photo(InputMediaPhoto),
+    Venue(InputMediaVenue),
+    Video(InputMediaVideo),
+}
+
+impl std.Json for InputPollMedia {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .Animation(inner) => inner.to_json(mut out, mut at),
+            .Audio(inner) => inner.to_json(mut out, mut at),
+            .Document(inner) => inner.to_json(mut out, mut at),
+            .LivePhoto(inner) => inner.to_json(mut out, mut at),
+            .Location(inner) => inner.to_json(mut out, mut at),
+            .Photo(inner) => inner.to_json(mut out, mut at),
+            .Venue(inner) => inner.to_json(mut out, mut at),
+            .Video(inner) => inner.to_json(mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } {
+        InputPollMedia.from_json_at(bytes, mut at, 0)?
+    }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let value = std.json.Value.from_json_at(bytes, mut at, depth)?
+        if looks_like(value, "type", "venue", ["latitude", "longitude", "title", "address"]) {
+            return .Venue(std.json.decode<InputMediaVenue>(value.encode())?)
+        }
+        if looks_like(value, "type", "live_photo", ["media", "photo"]) {
+            return .LivePhoto(std.json.decode<InputMediaLivePhoto>(value.encode())?)
+        }
+        if looks_like(value, "type", "location", ["latitude", "longitude"]) {
+            return .Location(std.json.decode<InputMediaLocation>(value.encode())?)
+        }
+        if looks_like(value, "type", "animation", ["media"]) {
+            return .Animation(std.json.decode<InputMediaAnimation>(value.encode())?)
+        }
+        if looks_like(value, "type", "audio", ["media"]) {
+            return .Audio(std.json.decode<InputMediaAudio>(value.encode())?)
+        }
+        if looks_like(value, "type", "document", ["media"]) {
+            return .Document(std.json.decode<InputMediaDocument>(value.encode())?)
+        }
+        if looks_like(value, "type", "photo", ["media"]) {
+            return .Photo(std.json.decode<InputMediaPhoto>(value.encode())?)
+        }
+        if looks_like(value, "type", "video", ["media"]) {
+            return .Video(std.json.decode<InputMediaVideo>(value.encode())?)
+        }
+        fail std.json.Bad { at: 0, expected: "InputPollMedia", found: .Missing }
+    }
+    fn absent() -> Self fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, expected: "InputPollMedia", found: .Missing }
+    }
+}
+
+/// This object represents the content of a poll option to be sent.
+@derive(Eq, Show)
+pub enum InputPollOptionMedia {
+    Animation(InputMediaAnimation),
+    Link(InputMediaLink),
+    LivePhoto(InputMediaLivePhoto),
+    Location(InputMediaLocation),
+    Photo(InputMediaPhoto),
+    Sticker(InputMediaSticker),
+    Venue(InputMediaVenue),
+    Video(InputMediaVideo),
+}
+
+impl std.Json for InputPollOptionMedia {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .Animation(inner) => inner.to_json(mut out, mut at),
+            .Link(inner) => inner.to_json(mut out, mut at),
+            .LivePhoto(inner) => inner.to_json(mut out, mut at),
+            .Location(inner) => inner.to_json(mut out, mut at),
+            .Photo(inner) => inner.to_json(mut out, mut at),
+            .Sticker(inner) => inner.to_json(mut out, mut at),
+            .Venue(inner) => inner.to_json(mut out, mut at),
+            .Video(inner) => inner.to_json(mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } {
+        InputPollOptionMedia.from_json_at(bytes, mut at, 0)?
+    }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let value = std.json.Value.from_json_at(bytes, mut at, depth)?
+        if looks_like(value, "type", "venue", ["latitude", "longitude", "title", "address"]) {
+            return .Venue(std.json.decode<InputMediaVenue>(value.encode())?)
+        }
+        if looks_like(value, "type", "live_photo", ["media", "photo"]) {
+            return .LivePhoto(std.json.decode<InputMediaLivePhoto>(value.encode())?)
+        }
+        if looks_like(value, "type", "location", ["latitude", "longitude"]) {
+            return .Location(std.json.decode<InputMediaLocation>(value.encode())?)
+        }
+        if looks_like(value, "type", "animation", ["media"]) {
+            return .Animation(std.json.decode<InputMediaAnimation>(value.encode())?)
+        }
+        if looks_like(value, "type", "link", ["url"]) {
+            return .Link(std.json.decode<InputMediaLink>(value.encode())?)
+        }
+        if looks_like(value, "type", "photo", ["media"]) {
+            return .Photo(std.json.decode<InputMediaPhoto>(value.encode())?)
+        }
+        if looks_like(value, "type", "sticker", ["media"]) {
+            return .Sticker(std.json.decode<InputMediaSticker>(value.encode())?)
+        }
+        if looks_like(value, "type", "video", ["media"]) {
+            return .Video(std.json.decode<InputMediaVideo>(value.encode())?)
+        }
+        fail std.json.Bad { at: 0, expected: "InputPollOptionMedia", found: .Missing }
+    }
+    fn absent() -> Self fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, expected: "InputPollOptionMedia", found: .Missing }
+    }
+}
+
+/// This object describes the paid media to be sent.
+@derive(Eq, Show)
+pub enum InputPaidMedia {
+    LivePhoto(InputPaidMediaLivePhoto),
+    Photo(InputPaidMediaPhoto),
+    Video(InputPaidMediaVideo),
+}
+
+impl std.Json for InputPaidMedia {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .LivePhoto(inner) => inner.to_json(mut out, mut at),
+            .Photo(inner) => inner.to_json(mut out, mut at),
+            .Video(inner) => inner.to_json(mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } {
+        InputPaidMedia.from_json_at(bytes, mut at, 0)?
+    }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let value = std.json.Value.from_json_at(bytes, mut at, depth)?
+        if looks_like(value, "type", "live_photo", ["media", "photo"]) {
+            return .LivePhoto(std.json.decode<InputPaidMediaLivePhoto>(value.encode())?)
+        }
+        if looks_like(value, "type", "photo", ["media"]) {
+            return .Photo(std.json.decode<InputPaidMediaPhoto>(value.encode())?)
+        }
+        if looks_like(value, "type", "video", ["media"]) {
+            return .Video(std.json.decode<InputPaidMediaVideo>(value.encode())?)
+        }
+        fail std.json.Bad { at: 0, expected: "InputPaidMedia", found: .Missing }
+    }
+    fn absent() -> Self fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, expected: "InputPaidMedia", found: .Missing }
+    }
+}
+
+/// This object describes a profile photo to set.
+@derive(Eq, Show)
+pub enum InputProfilePhoto {
+    Static(InputProfilePhotoStatic),
+    Animated(InputProfilePhotoAnimated),
+}
+
+impl std.Json for InputProfilePhoto {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .Static(inner) => inner.to_json(mut out, mut at),
+            .Animated(inner) => inner.to_json(mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } {
+        InputProfilePhoto.from_json_at(bytes, mut at, 0)?
+    }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let value = std.json.Value.from_json_at(bytes, mut at, depth)?
+        if looks_like(value, "type", "static", ["photo"]) {
+            return .Static(std.json.decode<InputProfilePhotoStatic>(value.encode())?)
+        }
+        if looks_like(value, "type", "animated", ["animation"]) {
+            return .Animated(std.json.decode<InputProfilePhotoAnimated>(value.encode())?)
+        }
+        fail std.json.Bad { at: 0, expected: "InputProfilePhoto", found: .Missing }
+    }
+    fn absent() -> Self fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, expected: "InputProfilePhoto", found: .Missing }
+    }
+}
+
+/// This object describes the content of a story to post.
+@derive(Eq, Show)
+pub enum InputStoryContent {
+    Photo(InputStoryContentPhoto),
+    Video(InputStoryContentVideo),
+}
+
+impl std.Json for InputStoryContent {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .Photo(inner) => inner.to_json(mut out, mut at),
+            .Video(inner) => inner.to_json(mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } {
+        InputStoryContent.from_json_at(bytes, mut at, 0)?
+    }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let value = std.json.Value.from_json_at(bytes, mut at, depth)?
+        if looks_like(value, "type", "photo", ["photo"]) {
+            return .Photo(std.json.decode<InputStoryContentPhoto>(value.encode())?)
+        }
+        if looks_like(value, "type", "video", ["video"]) {
+            return .Video(std.json.decode<InputStoryContentVideo>(value.encode())?)
+        }
+        fail std.json.Bad { at: 0, expected: "InputStoryContent", found: .Missing }
+    }
+    fn absent() -> Self fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, expected: "InputStoryContent", found: .Missing }
+    }
+}

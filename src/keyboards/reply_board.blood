@@ -1,0 +1,169 @@
+namespace plasmagram
+
+/// Builds the keyboard shown under the message box. Send `board.markup` as the reply markup.
+@derive(Eq, Show)
+pub struct ReplyBoard {
+    pub markup: ReplyKeyboardMarkup
+}
+
+/// An empty board with one row.
+pub fn ReplyBoard.new() -> ReplyBoard {
+    ReplyBoard.from_buttons([[]])
+}
+
+pub fn ReplyBoard.from_buttons(move rows: Vec<Vec<KeyboardButton>>) -> ReplyBoard {
+    ReplyBoard { markup: ReplyKeyboardMarkup { keyboard: move rows } }
+}
+
+/// A board of plain text buttons.
+pub fn ReplyBoard.from_labels(labels: Vec<Vec<str>>) -> ReplyBoard {
+    let rows: Vec<Vec<KeyboardButton>> = []
+    for row in labels {
+        let buttons: Vec<KeyboardButton> = []
+        for label in row {
+            buttons.push(KeyboardButton { text: label.clone() })
+        }
+        rows.push(move buttons)
+    }
+    ReplyBoard.from_buttons(move rows)
+}
+
+/// Adds buttons to the end of the last row.
+pub fn ReplyBoard.push(move board: ReplyBoard, move buttons: Vec<KeyboardButton>) -> ReplyBoard {
+    if board.markup.keyboard.len() == 0 {
+        board.markup.keyboard.push([])
+    }
+    let last = board.markup.keyboard.len() - 1
+    board.markup.keyboard[last].append_move(move buttons)
+    board
+}
+
+/// Starts a new row.
+pub fn ReplyBoard.next_row(move board: ReplyBoard) -> ReplyBoard {
+    board.markup.keyboard.push([])
+    board
+}
+
+/// A button that sends its own text.
+pub fn ReplyBoard.label(move board: ReplyBoard, text: str) -> ReplyBoard {
+    board.push([KeyboardButton { text: text.clone() }])
+}
+
+pub fn ReplyBoard.ask_contact(move board: ReplyBoard, text: str) -> ReplyBoard {
+    board.push([KeyboardButton { text: text.clone(), request_contact: .Some(true) }])
+}
+
+pub fn ReplyBoard.ask_location(move board: ReplyBoard, text: str) -> ReplyBoard {
+    board.push([KeyboardButton { text: text.clone(), request_location: .Some(true) }])
+}
+
+/// Asks the user to make a poll. `kind` is "quiz", "regular", or `.None` for either.
+pub fn ReplyBoard.ask_poll(move board: ReplyBoard, text: str, move kind: Option<str>) -> ReplyBoard {
+    let poll = KeyboardButtonPollType { type: move kind }
+    board.push([KeyboardButton { text: text.clone(), request_poll: .Some(move poll) }])
+}
+
+pub fn ReplyBoard.mini_app(move board: ReplyBoard, text: str, url: str) -> ReplyBoard {
+    let app = WebAppInfo { url: url.clone() }
+    board.push([KeyboardButton { text: text.clone(), web_app: .Some(move app) }])
+}
+
+pub fn ReplyBoard.ask_users(
+    move board: ReplyBoard,
+    text: str,
+    move request: KeyboardButtonRequestUsers,
+) -> ReplyBoard {
+    board.push([KeyboardButton { text: text.clone(), request_users: .Some(move request) }])
+}
+
+pub fn ReplyBoard.ask_chat(
+    move board: ReplyBoard,
+    text: str,
+    move request: KeyboardButtonRequestChat,
+) -> ReplyBoard {
+    board.push([KeyboardButton { text: text.clone(), request_chat: .Some(move request) }])
+}
+
+pub fn ReplyBoard.ask_managed_bot(
+    move board: ReplyBoard,
+    text: str,
+    move request: KeyboardButtonRequestManagedBot,
+) -> ReplyBoard {
+    board.push([KeyboardButton { text: text.clone(), request_managed_bot: .Some(move request) }])
+}
+
+/// Colors the newest button: "danger", "success" or "primary".
+pub fn ReplyBoard.paint(move board: ReplyBoard, style: str) -> ReplyBoard fails { NoButtonYet } {
+    let (row, column) = newest_cell(board.markup.keyboard)?
+    board.markup.keyboard[row][column].style = .Some(style.clone())
+    board
+}
+
+/// Puts a custom emoji on the newest button.
+pub fn ReplyBoard.badge(move board: ReplyBoard, emoji_id: str) -> ReplyBoard fails { NoButtonYet } {
+    let (row, column) = newest_cell(board.markup.keyboard)?
+    board.markup.keyboard[row][column].icon_custom_emoji_id = .Some(emoji_id.clone())
+    board
+}
+
+/// Keeps the keyboard open when the user's own keyboard is hidden.
+pub fn ReplyBoard.keep_open(move board: ReplyBoard, on: bool) -> ReplyBoard {
+    board.markup.is_persistent = .Some(on)
+    board
+}
+
+/// Shows the keyboard only to the users the message is about.
+pub fn ReplyBoard.only_for_some(move board: ReplyBoard, on: bool) -> ReplyBoard {
+    board.markup.selective = .Some(on)
+    board
+}
+
+pub fn ReplyBoard.hide_after_use(move board: ReplyBoard, on: bool) -> ReplyBoard {
+    board.markup.one_time_keyboard = .Some(on)
+    board
+}
+
+pub fn ReplyBoard.fit_height(move board: ReplyBoard, on: bool) -> ReplyBoard {
+    board.markup.resize_keyboard = .Some(on)
+    board
+}
+
+/// The grey text shown in the empty message box.
+pub fn ReplyBoard.hint(move board: ReplyBoard, text: str) -> ReplyBoard {
+    board.markup.input_field_placeholder = .Some(text.clone())
+    board
+}
+
+pub fn ReplyBoard.require_reply(move board: ReplyBoard, on: bool) -> ReplyBoard {
+    board.markup.force_reply = .Some(on)
+    board
+}
+
+/// A copy with rows and columns swapped.
+pub fn ReplyBoard.flipped(board: ReplyBoard) -> ReplyBoard {
+    board.with_rows(flip_grid(board.markup.keyboard))
+}
+
+/// A copy with the buttons poured into rows of `columns`.
+pub fn ReplyBoard.rewrapped(board: ReplyBoard, columns: u64) -> ReplyBoard {
+    board.with_rows(rewrap_grid(board.markup.keyboard, columns))
+}
+
+/// Like `rewrapped`, but a short row goes on top instead of at the bottom.
+pub fn ReplyBoard.rewrapped_from_bottom(board: ReplyBoard, columns: u64) -> ReplyBoard {
+    board.with_rows(rewrap_grid_from_bottom(board.markup.keyboard, columns))
+}
+
+/// Adds the rows of `other` under this board's rows.
+pub fn ReplyBoard.stack(move board: ReplyBoard, other: ReplyBoard) -> ReplyBoard {
+    for row in other.markup.keyboard {
+        board.markup.keyboard.push(row.clone())
+    }
+    board
+}
+
+priv fn ReplyBoard.with_rows(board: ReplyBoard, move rows: Vec<Vec<KeyboardButton>>) -> ReplyBoard {
+    let copy = board.clone()
+    copy.markup.keyboard = move rows
+    copy
+}

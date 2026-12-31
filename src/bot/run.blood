@@ -1,0 +1,24 @@
+namespace plasmagram
+
+/// Runs the bot until it is stopped, and says on stderr what happens. Returns the exit status for
+/// `main`: 0 after `Robot.halt`, 1 when the bot cannot go on.
+///
+/// Use `Robot.listen_with` to choose what to log, or which updates to get.
+pub fn Robot.run<X: std.Show>(
+    routes: (mut Flow) -> Result<(), X>,
+) -> u8 needs { Robot, Telegram, std.tasks.Tasks, std.sys.Stdio } {
+    let ended = try Robot.listen_with<X>(
+        ListenOptions {},
+        { account => std.sys.Stdio.eprintln("Listening as @${account.username ?? account.first_name}") },
+        { trouble => std.sys.Stdio.eprintln("$trouble") },
+        routes,
+        { failure => std.sys.Stdio.eprintln("A handler failed: ${failure.error}") },
+    )
+    match ended {
+        .Ok(_) => 0,
+        .Err(failure) => {
+            std.sys.Stdio.eprintln("The bot stopped: $failure")
+            1
+        }
+    }
+}

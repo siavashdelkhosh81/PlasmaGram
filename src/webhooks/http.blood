@@ -1,0 +1,19 @@
+namespace plasmagram
+
+// Connects a hook to a web server that uses Blood's own `http` package.
+
+pub fn HookRequest.from_http(request: http.Request) -> HookRequest {
+    // A body that is not text stays empty, and the hook turns it away.
+    let body = std.text.from_utf8_slice(request.body_bytes()) ?? ""
+    HookRequest { body, secret: request.header("x-telegram-bot-api-secret-token") }
+}
+
+pub fn HookAnswer.into_http(move answer: HookAnswer) -> http.Response {
+    if answer.body == "" { return http.Response.empty(answer.status) }
+    http.Response {
+        status: answer.status,
+        content_type: "application/json",
+        headers: "",
+        body: .Text(answer.body.clone()),
+    }
+}

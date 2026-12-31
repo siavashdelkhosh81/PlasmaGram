@@ -1,0 +1,58 @@
+namespace plasmagram
+
+// Each function here answers "is the event about this?" and gives back what it found.
+
+/// Looks in the text or caption of a message or channel post.
+pub fn Event.match_text(event: Event, pattern: Pattern) -> Option<Found> {
+    let message = posted_message(event)?
+    pattern.find(either(message.text.clone(), message.caption.clone())?)
+}
+
+/// Looks in the data of a pressed button.
+pub fn Event.match_button(event: Event, pattern: Pattern) -> Option<Found> {
+    pattern.find(event.callback_query()?.data.clone()?)
+}
+
+/// Looks in the short name of a game someone wants to play.
+pub fn Event.match_game(event: Event, pattern: Pattern) -> Option<Found> {
+    pattern.find(event.callback_query()?.game_short_name.clone()?)
+}
+
+/// Looks in the text of an inline query.
+pub fn Event.match_inline_query(event: Event, pattern: Pattern) -> Option<Found> {
+    pattern.find(event.inline_query()?.query)
+}
+
+/// Looks in the id of the inline result a user chose.
+pub fn Event.match_chosen_result(event: Event, pattern: Pattern) -> Option<Found> {
+    pattern.find(event.chosen_inline_result()?.result_id)
+}
+
+/// Looks in the payload of a pre-checkout query.
+pub fn Event.match_checkout(event: Event, pattern: Pattern) -> Option<Found> {
+    pattern.find(event.pre_checkout_query()?.invoice_payload)
+}
+
+/// Looks in the payload of a shipping query.
+pub fn Event.match_shipping(event: Event, pattern: Pattern) -> Option<Found> {
+    pattern.find(event.shipping_query()?.invoice_payload)
+}
+
+/// Whether the event happened in a chat of one of these types, such as "private" or "group".
+pub fn Event.is_in_chat(event: Event, types: [str]) -> bool {
+    let .Some(chat) = event.any_chat() else { return false }
+    for i in 0..types.len() {
+        if types[i] == chat.type { return true }
+    }
+    false
+}
+
+/// Whether the event is of the kind a filter such as "message:text" describes.
+pub fn Event.fits(event: Event, filter: str) -> bool fails { BadFilter } {
+    Filter.parse(filter)?.accepts(event)
+}
+
+/// The new message or channel post, which is what people write to a bot.
+priv fn posted_message(event: Event) -> Option<Message> {
+    if event.update.message.is_some() { event.message() } else { event.channel_post() }
+}

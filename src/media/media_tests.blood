@@ -1,0 +1,176 @@
+namespace plasmagram
+
+priv fn bold() -> Vec<MessageEntity> {
+    [MessageEntity { type: "bold", offset: 0, length: 1 }]
+}
+
+priv fn new_file(name: str) -> MediaFile {
+    .New(Upload.from_bytes(b"content").with_file_name(name))
+}
+
+test "a photo item holds its file" {
+    let item = MediaItem.photo(new_file("cat.jpg"), MediaItem.PhotoOptions {})
+
+    assert item.type == "photo"
+    assert item.media == new_file("cat.jpg")
+    assert item.caption == .None
+}
+
+test "a video item holds its file" {
+    let item = MediaItem.video(new_file("cat.mp4"), MediaItem.VideoOptions {})
+
+    assert item.type == "video"
+    assert item.media == new_file("cat.mp4")
+}
+
+test "an animation item holds its file" {
+    let item = MediaItem.animation(new_file("cat.gif"), MediaItem.AnimationOptions {})
+
+    assert item.type == "animation"
+    assert item.media == new_file("cat.gif")
+}
+
+test "an audio item holds its file" {
+    let item = MediaItem.audio(new_file("cat.mp3"), MediaItem.AudioOptions {})
+
+    assert item.type == "audio"
+    assert item.media == new_file("cat.mp3")
+}
+
+test "a document item holds its file" {
+    let item = MediaItem.document(new_file("cat.pdf"), MediaItem.DocumentOptions {})
+
+    assert item.type == "document"
+    assert item.media == new_file("cat.pdf")
+}
+
+test "photo settings reach the item" {
+    let options = MediaItem.PhotoOptions {
+        caption: .Some("A cat"),
+        parse_mode: .Some("HTML"),
+        caption_entities: .Some(bold()),
+        show_caption_above_media: .Some(true),
+        has_spoiler: .Some(true),
+    }
+    let item = MediaItem.photo(.Stored("file-id"), options)
+
+    assert item == MediaItem {
+        type: "photo",
+        media: .Stored("file-id"),
+        caption: .Some("A cat"),
+        parse_mode: .Some("HTML"),
+        caption_entities: .Some(bold()),
+        show_caption_above_media: .Some(true),
+        has_spoiler: .Some(true),
+    }
+}
+
+test "video settings reach the item" {
+    let options = MediaItem.VideoOptions {
+        thumbnail: .Some(Upload.from_bytes(b"thumb")),
+        cover: .Some(.Stored("cover-id")),
+        start_timestamp: .Some(1),
+        caption: .Some("A cat"),
+        parse_mode: .Some("HTML"),
+        caption_entities: .Some(bold()),
+        show_caption_above_media: .Some(true),
+        width: .Some(2),
+        height: .Some(3),
+        duration: .Some(4),
+        supports_streaming: .Some(true),
+        has_spoiler: .Some(true),
+    }
+    let item = MediaItem.video(.Stored("file-id"), options)
+
+    assert item == MediaItem {
+        type: "video",
+        media: .Stored("file-id"),
+        thumbnail: .Some(Upload.from_bytes(b"thumb")),
+        cover: .Some(.Stored("cover-id")),
+        start_timestamp: .Some(1),
+        caption: .Some("A cat"),
+        parse_mode: .Some("HTML"),
+        caption_entities: .Some(bold()),
+        show_caption_above_media: .Some(true),
+        width: .Some(2),
+        height: .Some(3),
+        duration: .Some(4),
+        supports_streaming: .Some(true),
+        has_spoiler: .Some(true),
+    }
+}
+
+test "animation settings reach the item" {
+    let options = MediaItem.AnimationOptions {
+        thumbnail: .Some(Upload.from_bytes(b"thumb")),
+        caption: .Some("A cat"),
+        parse_mode: .Some("HTML"),
+        caption_entities: .Some(bold()),
+        show_caption_above_media: .Some(true),
+        width: .Some(2),
+        height: .Some(3),
+        duration: .Some(4),
+        has_spoiler: .Some(true),
+    }
+    let item = MediaItem.animation(.Stored("file-id"), options)
+
+    assert item == MediaItem {
+        type: "animation",
+        media: .Stored("file-id"),
+        thumbnail: .Some(Upload.from_bytes(b"thumb")),
+        caption: .Some("A cat"),
+        parse_mode: .Some("HTML"),
+        caption_entities: .Some(bold()),
+        show_caption_above_media: .Some(true),
+        width: .Some(2),
+        height: .Some(3),
+        duration: .Some(4),
+        has_spoiler: .Some(true),
+    }
+}
+
+test "audio settings reach the item" {
+    let options = MediaItem.AudioOptions {
+        thumbnail: .Some(Upload.from_bytes(b"thumb")),
+        caption: .Some("A song"),
+        parse_mode: .Some("HTML"),
+        caption_entities: .Some(bold()),
+        duration: .Some(4),
+        performer: .Some("The Cats"),
+        title: .Some("Purr"),
+    }
+    let item = MediaItem.audio(.Stored("file-id"), options)
+
+    assert item == MediaItem {
+        type: "audio",
+        media: .Stored("file-id"),
+        thumbnail: .Some(Upload.from_bytes(b"thumb")),
+        caption: .Some("A song"),
+        parse_mode: .Some("HTML"),
+        caption_entities: .Some(bold()),
+        duration: .Some(4),
+        performer: .Some("The Cats"),
+        title: .Some("Purr"),
+    }
+}
+
+test "document settings reach the item" {
+    let options = MediaItem.DocumentOptions {
+        thumbnail: .Some(Upload.from_bytes(b"thumb")),
+        caption: .Some("A file"),
+        parse_mode: .Some("HTML"),
+        caption_entities: .Some(bold()),
+        disable_content_type_detection: .Some(true),
+    }
+    let item = MediaItem.document(.Stored("file-id"), options)
+
+    assert item == MediaItem {
+        type: "document",
+        media: .Stored("file-id"),
+        thumbnail: .Some(Upload.from_bytes(b"thumb")),
+        caption: .Some("A file"),
+        parse_mode: .Some("HTML"),
+        caption_entities: .Some(bold()),
+        disable_content_type_detection: .Some(true),
+    }
+}

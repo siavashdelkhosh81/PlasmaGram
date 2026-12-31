@@ -1,0 +1,64 @@
+namespace plasmagram
+
+test "a call returns the result" {
+    provide { std.sys.MemFs, std.sys.Random.Fixed, http.Client.Stub(.empty()), Telegram.Live(TelegramOptions { token: "secret-token" }) } {
+        http.ClientStubCtrl.on_post("/botsecret-token/getMe", 200, r#"{"ok":true,"result":{"testValue":0}}"#)
+        assert_json_equal(Telegram.call("getMe", .Null)?, r#"{"testValue":0}"#)?
+    }
+}
+
+test "a call that Telegram refuses fails with its reason" {
+    provide { std.sys.MemFs, std.sys.Random.Fixed, http.Client.Stub(.empty()), Telegram.Live(TelegramOptions { token: "secret-token" }) } {
+        http.ClientStubCtrl.on_post(
+            "/botsecret-token/getMe",
+            400,
+            r#"{"ok":false,"error_code":42,"description":"evil"}"#,
+        )
+        let result = try { Telegram.call("getMe", .Null)? }
+        let refusal = Refused { method: "getMe", code: 42, description: "evil" }
+        assert "$refusal" == "Call to 'getMe' failed! (42: evil)"
+        assert result == .Err(.Refused(refusal))
+    }
+}
+
+test "a call without an answer never shows the token" {
+    provide { std.sys.MemFs, std.sys.Random.Fixed, http.Client.Stub(.empty()), Telegram.Live(TelegramOptions { token: "secret-token" }) } {
+        let .Err(e) = try { Telegram.call("getMe", .Null)? } else { return assert false }
+        assert "$e".contains("Network request for 'getMe' failed!")
+        assert !"$e".contains("secret-token")
+    }
+}
+
+test "a failure tells how long to wait" {
+    provide { std.sys.MemFs, std.sys.Random.Fixed, http.Client.Stub(.empty()), Telegram.Live(TelegramOptions { token: "secret-token" }) } {
+        http.ClientStubCtrl.on_post(
+            "/botsecret-token/getMe",
+            429,
+            r#"{"ok":false,"error_code":429,"description":"Too Many Requests","parameters":{"retry_after":30}}"#,
+        )
+        let result = try { Telegram.call("getMe", .Null)? }
+        let .Err(.Refused(refusal)) = result else { return assert false }
+        assert refusal.parameters.retry_after == .Some(30)
+    }
+}
+
+test "a file is uploaded in a form" {
+    provide { std.sys.MemFs, std.sys.Random.Fixed, http.Client.Stub(.empty()), Telegram.Live(TelegramOptions { token: "secret-token" }) } {
+        http.ClientStubCtrl.on_post("/botsecret-token/sendDocument", 200, r#"{"ok":true,"result":{}}"#)
+        let document = Upload.from_bytes(b"abc").with_file_name("letters.txt")
+        assert Telegram.call("sendDocument", .Object([("document", .File(document))]))? == "{}"
+        let sent = http.ClientStubCtrl.requests()
+        let .Bytes { data } = sent[0].body else { return assert false }
+        assert std.text.from_utf8_slice(data)?.contains(r#"filename="letters.txt""#)
+    }
+}
+
+test "a file that cannot be read fails the call" {
+    provide { std.sys.MemFs, std.sys.Random.Fixed, http.Client.Stub(.empty()), Telegram.Live(TelegramOptions { token: "secret-token" }) } {
+        let payload = Payload.Object([("document", .File(Upload.from_path("/missing.txt")))])
+        let result = try { Telegram.call("sendDocument", payload)? }
+        let .Err(e) = result else { return assert false }
+        assert "$e".contains("could not read '/missing.txt'")
+        assert http.ClientStubCtrl.request_count() == 0
+    }
+}

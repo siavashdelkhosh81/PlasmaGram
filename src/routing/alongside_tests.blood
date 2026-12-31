@@ -1,0 +1,52 @@
+namespace plasmagram
+
+test "alongside runs both the side routes and the rest" {
+    let calls = Shared.new_atomic<u64>(0)
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock } {
+        let _ = Flow.run(text_event("test")) { mut flow =>
+            let done = flow.alongside<Damn>(
+                { mut flow =>
+                    flow.handle { _ => count(calls) }
+                    .Ok(())
+                },
+                { mut flow =>
+                    flow.handle { _ => count(calls) }
+                    .Ok(())
+                },
+            )
+            assert done is .Ok(_)
+        }
+    }
+    assert counted(calls) == 2
+    Shared.release_atomic(move calls)
+}
+
+test "alongside runs the side routes and the rest at the same time" {
+    let steps: Shared<std.sync.Mutex<str>> = Shared.new_mutex("")
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock } {
+        let _ = Flow.run(text_event("test")) { mut flow =>
+            let done = flow.alongside<Damn>(
+                { _ =>
+                    walk(steps, 5, ["0", "12", "3"])
+                    .Ok(())
+                },
+                { _ =>
+                    walk(steps, 0, ["a", "b", "c", "d"])
+                    .Ok(())
+                },
+            )
+            assert done is .Ok(_)
+        }
+    }
+    assert steps.with_mutex { log => log.clone() } == "a0b12c3d"
+    Shared.release_mutex(move steps)
+}
+
+/// Writes a name every 10 ms, the first one after `delay` ms.
+priv fn walk(log: Shared<std.sync.Mutex<str>>, delay: i64, names: [str]) needs { std.tasks.Tasks } {
+    std.tasks.sleep(std.time.millis(delay)) ?? ()
+    for i in 0..names.len() {
+        if i > 0 { std.tasks.sleep(std.time.millis(10)) ?? () }
+        log.with_mutex { mut log => log.push(names[i]) }
+    }
+}

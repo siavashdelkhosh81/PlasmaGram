@@ -1,0 +1,27 @@
+namespace plasmagram
+
+test "the fake Telegram follows its script, then stays quiet" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Telegram.Fake } {
+        Script.add("getMe", .Answer("1"))
+        Script.add("getUpdates", .AnswerAfter { ms: 5, result: "2" })
+        Script.add("getMe", .Refuse { code: 429, retry_after: .Some(3) })
+        assert Telegram.call("getMe", .Null)? == "1"
+        assert Telegram.call("getUpdates", .Int(9))? == "2"
+        assert std.sys.Clock.now() == 5_000_000
+        assert (try Telegram.call("getMe", .Null)) is .Err(.Refused(Refused { code: 429, .. }))
+        assert Telegram.call("getUpdates", .Null)? == "[]"
+        assert call_count("getMe") == 2
+        assert Script.calls()[1] == SentCall { method: "getUpdates", payload: .Int(9) }
+    }
+}
+
+test "the fake Telegram can leave a call hanging" {
+    provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock, Telegram.Fake } {
+        Script.add("getMe", .Hang)
+        let answered = try {
+            with_timeout(std.time.millis(50)) { (try Telegram.call("getMe", .Null)).is_ok() }
+        } catch { std.tasks.Timeout { .. } => false }
+        assert !answered
+        assert std.sys.Clock.now() == 50_000_000
+    }
+}

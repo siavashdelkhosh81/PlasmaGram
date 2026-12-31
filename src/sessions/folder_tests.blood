@@ -1,0 +1,88 @@
+namespace plasmagram
+
+test "a shelf in a folder reads, writes and erases" {
+    provide { std.sys.MemFs, Shelf.InFolder("/data/bot") } {
+        assert Shelf.read("7")? == .None
+        Shelf.write("7", "one")?
+        Shelf.write("7", "twö")?
+        assert Shelf.read("7")? == .Some("twö")
+        Shelf.erase("7")?
+        assert Shelf.read("7")? == .None
+        // Nothing there to erase is fine.
+        Shelf.erase("7")?
+    }
+}
+
+test "values are still there after a restart" {
+    provide { std.sys.MemFs } {
+        provide { Shelf.InFolder("data") } { Shelf.write("7", "kept")? }
+        provide { Shelf.InFolder("data") } { assert Shelf.read("7")? == .Some("kept") }
+    }
+}
+
+test "every key has a file of its own inside the folder" {
+    let keys = ["", ".", "..", "../x", "/etc/x", "a", "A", "a.txt", "%61", "ü", "a b", "-100:7", "long.x", "k".repeat(151), "k".repeat(9999)]
+    let paths: Vec<str> = []
+    for key in keys {
+        let path = value_path("f", key)
+        assert path.starts_with("f/")
+        assert path.ends_with(".txt")
+        assert !path[2..].contains("/")
+        assert !path.contains("..")
+        assert path.len() < 200
+        assert !paths.contains(path)
+        paths.push(path)
+    }
+    provide { std.sys.MemFs, Shelf.InFolder("f") } {
+        for key in keys { Shelf.write(key, "value of $key")? }
+        for key in keys { assert Shelf.read(key)? == .Some("value of $key") }
+    }
+}
+
+test "a folder that cannot be made fails at the start" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.write("/file", b"x")?
+        let opened = try { provide { Shelf.InFolder("/file/data") } { true } }
+        let .Err(failure) = opened else { return assert false }
+        assert failure.reason.contains("/file/data")
+    }
+}
+
+test "a file that is not text fails" {
+    provide { std.sys.MemFs, Shelf.InFolder("/data") } {
+        std.sys.Fs.write("/data/7.txt", b"\xff\xfe")?
+        assert (try Shelf.read("7")).is_err()
+    }
+}
+
+test "a folder on a real disk works, and is closed to others" {
+    provide { std.sys.Host } {
+        let temp = std.test.TempDir.new()?
+        defer std.test.TempDir.close_quiet(move temp)
+        let folder = temp.join("a/b")?
+        provide { Shelf.InFolder(folder.clone()) } {
+            Shelf.write("Chat:7", "1")?
+            Shelf.write("Chat:7", "2")?
+            assert Shelf.read("Chat:7")? == .Some("2")
+        }
+        assert std.sys.Fs.stat(folder)?.mode & 0o777 == 0o700
+        assert std.sys.Fs.list(folder)?.len() == 1
+    }
+}
+
+test "remember keeps its value across restarts" {
+    provide { std.sys.MemFs } {
+        for expected in [1u64, 2] {
+            provide { Shelf.InFolder("data") } {
+                let seen: u64 = 0
+                let _ = Flow.run(chat_event("private")) { mut flow =>
+                    flow.remember<u64>(MemoryOptions { initial: .Some(0) }) { _, memory =>
+                        memory.edit({ count => count + 1 })?
+                        seen = memory.get()? ?? 0
+                    }?
+                }?
+                assert seen == expected
+            }
+        }
+    }
+}

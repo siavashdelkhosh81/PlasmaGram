@@ -1,0 +1,59 @@
+namespace plasmagram
+
+/// The wrap that `Shelf.Wrapped` and `Shelf.Upgrading` put around each value.
+@derive(std.Json)
+priv struct Envelope {
+    data: std.json.Value
+    @std.Json(omit_empty) version: Option<u64> = .None
+    @std.Json(omit_empty) expires_at: Option<i64> = .None
+}
+
+/// Reads the wrap, or `.None` when the text is a value that was never wrapped.
+priv fn open_envelope(text: str) -> Option<Envelope> {
+    let value: std.json.Value = (try std.json.decode<std.json.Value>(text)).ok()?
+    if !is_wrap(value) { return .None }
+    (try std.json.decode<Envelope>(text)).ok()
+}
+
+/// A wrap holds `data` and nothing but the fields of `Envelope`, so that a value of your own with
+/// a `data` field among others is left alone.
+priv fn is_wrap(value: std.json.Value) -> bool {
+    let .Object { keys, .. } = value else { return false }
+    let has_data = false
+    for i in 0..keys.len() {
+        match keys[i] {
+            "data" => has_data = true
+            "version" | "expires_at" => ()
+            _ => return false
+        }
+    }
+    has_data
+}
+
+priv fn wrap(
+    value: str,
+    version: Option<u64>,
+    lifetime: Option<std.time.Duration>,
+) -> str needs { std.sys.Clock } fails { ShelfFailed } {
+    let data: std.json.Value = try { std.json.decode<std.json.Value>(value)? } catch {
+        _ => fail ShelfFailed { reason: "only JSON can be wrapped" }
+    }
+    std.json.encode(Envelope { data, version, expires_at: expiry_time(lifetime) })
+}
+
+/// The wrap stored under `key`, if there is a value that has not expired. An expired one is erased.
+///
+/// A value that was never wrapped comes back as the data of a wrap with no version.
+priv fn read_envelope(key: str) -> Option<Envelope> needs { Shelf, std.sys.Clock } fails { ShelfFailed } {
+    let .Some(text) = Shelf.read(key)? else { return .None }
+    let .Some(envelope) = open_envelope(text) else { return .Some(unwrapped(text)?) }
+    if !has_expired(envelope.expires_at, std.time.wall_ns()) { return .Some(envelope) }
+    Shelf.erase(key)?
+    .None
+}
+
+priv fn unwrapped(text: str) -> Envelope fails { ShelfFailed } {
+    try { Envelope { data: std.json.decode<std.json.Value>(text)? } } catch {
+        _ => fail ShelfFailed { reason: "the value is not JSON" }
+    }
+}

@@ -1,0 +1,46 @@
+namespace plasmagram
+
+priv fn event_of(move update: Update) -> Event { Event { update, account: test_account() } }
+
+/// The bot that receives every update in the tests.
+priv fn test_account() -> BotFullInfo {
+    BotFullInfo { id: 42, first_name: "Test Bot", username: .Some("test_bot") }
+}
+
+priv fn text_event(text: str) -> Event {
+    event_of(Update { message: .Some(Message { text: .Some(text.clone()) }) })
+}
+
+priv fn channel_text_event(text: str) -> Event {
+    event_of(Update { channel_post: .Some(Nested.of(Message { text: .Some(text.clone()) })) })
+}
+
+/// A message whose first `length` characters are marked as a command.
+priv fn command_event(text: str, length: i64) -> Event {
+    let mark = MessageEntity { type: "bot_command", offset: 0, length }
+    event_of(Update { message: .Some(Message { text: .Some(text.clone()), entities: .Some([mark]) }) })
+}
+
+priv fn chat_event(type: str) -> Event {
+    event_of(Update { message: .Some(Message { chat: Chat { id: 7, type: type.clone() } }) })
+}
+
+priv fn button_event(data: str) -> Event {
+    event_of(Update { callback_query: .Some(CallbackQuery { data: .Some(data.clone()) }) })
+}
+
+priv fn game_event(short_name: str) -> Event {
+    event_of(Update { callback_query: .Some(CallbackQuery { game_short_name: .Some(short_name.clone()) }) })
+}
+
+priv fn inline_query_event(query: str) -> Event {
+    event_of(Update { inline_query: .Some(InlineQuery { query: query.clone() }) })
+}
+
+priv fn checkout_event(payload: str) -> Event {
+    event_of(Update { pre_checkout_query: .Some(PreCheckoutQuery { invoice_payload: payload.clone() }) })
+}
+
+priv fn shipping_event(payload: str) -> Event {
+    event_of(Update { shipping_query: .Some(ShippingQuery { invoice_payload: payload.clone() }) })
+}

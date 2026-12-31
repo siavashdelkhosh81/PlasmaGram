@@ -1,0 +1,56 @@
+namespace plasmagram
+
+// When a call to Telegram is worth another try.
+
+priv const FIRST_WAIT_MS: i64 = 50
+priv const LONGEST_WAIT_MS: i64 = 20 * 60 * 1000
+
+/// Makes a call until it works, or fails in a way that another try will not fix. The first new try
+/// comes at once, and each wait after that is twice as long.
+priv fn persist<T>(
+    call: () -> Result<T, CallFailed>,
+) -> Result<T, CallFailed> needs { std.tasks.Tasks } {
+    let wait_ms = FIRST_WAIT_MS
+    loop {
+        let failure = match move call() {
+            .Ok(value) => return .Ok(value),
+            .Err(failure) => failure,
+        }
+        if !is_temporary(failure) { return .Err(failure) }
+        let ms = wait_before_retry(failure, mut wait_ms)
+        if ms > 0 && !pause(ms) { return .Err(failure) }
+    }
+}
+
+/// How long to wait before the next try, which is what Telegram asks for if it does. `wait_ms`
+/// starts at `FIRST_WAIT_MS` and grows with each call.
+priv fn wait_before_retry(failure: CallFailed, mut wait_ms: i64) -> i64 {
+    if retry_after_seconds(failure) is .Some(seconds) {
+        wait_ms = FIRST_WAIT_MS
+        return seconds * 1000
+    }
+    let now = if wait_ms == FIRST_WAIT_MS { 0 } else { wait_ms }
+    wait_ms = std.num.min(wait_ms * 2, LONGEST_WAIT_MS)
+    now
+}
+
+/// The network failed, Telegram is down, or Telegram is busy.
+priv fn is_temporary(failure: CallFailed) -> bool {
+    match failure {
+        .Unreachable(_) => true,
+        .Refused(refused) => refused.code >= 500 || refused.code == 429,
+    }
+}
+
+/// How long Telegram asked to wait, if it did.
+priv fn retry_after_seconds(failure: CallFailed) -> Option<i64> {
+    match failure {
+        .Refused(refused) => if refused.code == 429 { refused.parameters.retry_after } else { .None },
+        .Unreachable(_) => .None,
+    }
+}
+
+/// Waits. Returns false when the wait was cancelled.
+priv fn pause(ms: i64) -> bool needs { std.tasks.Tasks } {
+    (try std.tasks.sleep(std.time.millis(ms))).is_ok()
+}

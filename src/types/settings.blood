@@ -1,0 +1,151 @@
+namespace plasmagram
+
+/// This object represents the bot's name.
+@derive(std.Json, Eq, Show)
+pub struct BotName {
+    /// The bot's name
+    pub name: str = ""
+}
+
+/// This object represents the bot's description.
+@derive(std.Json, Eq, Show)
+pub struct BotDescription {
+    /// The bot's description
+    pub description: str = ""
+}
+
+/// This object represents the bot's short description.
+@derive(std.Json, Eq, Show)
+pub struct BotShortDescription {
+    /// The bot's short description
+    pub short_description: str = ""
+}
+
+/// This object describes the bot's menu button in a private chat.
+@derive(std.Json, Eq, Show)
+pub struct MenuButton {
+    /// Type of the button, must be commands
+    pub type: str = ""
+    /// Text on the button
+    @std.Json(omit_empty) pub text: Option<str> = .None
+    /// Description of the Web App that will be launched when the user presses the button.
+    @std.Json(omit_empty) pub web_app: Option<WebAppInfo> = .None
+}
+
+/// Represents the default scope of bot commands.
+@derive(std.Json, Eq, Show)
+pub struct BotCommandScopeDefault {
+    /// Scope type, must be default
+    pub type: str = "default"
+}
+
+/// Represents the scope of bot commands, covering all private chats.
+@derive(std.Json, Eq, Show)
+pub struct BotCommandScopeAllPrivateChats {
+    /// Scope type, must be all_private_chats
+    pub type: str = "all_private_chats"
+}
+
+/// Represents the scope of bot commands, covering all group and supergroup chats.
+@derive(std.Json, Eq, Show)
+pub struct BotCommandScopeAllGroupChats {
+    /// Scope type, must be all_group_chats
+    pub type: str = "all_group_chats"
+}
+
+/// Represents the scope of bot commands, covering all group and supergroup chat administrators.
+@derive(std.Json, Eq, Show)
+pub struct BotCommandScopeAllChatAdministrators {
+    /// Scope type, must be all_chat_administrators
+    pub type: str = "all_chat_administrators"
+}
+
+/// Represents the scope of bot commands, covering a specific chat.
+@derive(std.Json, Eq, Show)
+pub struct BotCommandScopeChat {
+    /// Scope type, must be chat
+    pub type: str = "chat"
+    /// Unique identifier for the target chat or username of the target supergroup in the format
+    /// `@username`.
+    pub chat_id: ChatId = ChatId.Num(0)
+}
+
+/// Represents the scope of bot commands, covering all administrators of a specific group or
+/// supergroup chat.
+@derive(std.Json, Eq, Show)
+pub struct BotCommandScopeChatAdministrators {
+    /// Scope type, must be chat_administrators
+    pub type: str = "chat_administrators"
+    /// Unique identifier for the target chat or username of the target supergroup in the format
+    /// `@username`.
+    pub chat_id: ChatId = ChatId.Num(0)
+}
+
+/// Represents the scope of bot commands, covering a specific member of a group or supergroup chat.
+@derive(std.Json, Eq, Show)
+pub struct BotCommandScopeChatMember {
+    /// Scope type, must be chat_member
+    pub type: str = "chat_member"
+    /// Unique identifier for the target chat or username of the target supergroup in the format
+    /// `@username`.
+    pub chat_id: ChatId = ChatId.Num(0)
+    /// Unique identifier of the target user
+    pub user_id: i64 = 0
+}
+
+/// This object represents the scope to which bot commands are applied.
+@derive(Eq, Show)
+pub enum BotCommandScope {
+    Default(BotCommandScopeDefault),
+    AllPrivateChats(BotCommandScopeAllPrivateChats),
+    AllGroupChats(BotCommandScopeAllGroupChats),
+    AllChatAdministrators(BotCommandScopeAllChatAdministrators),
+    Chat(BotCommandScopeChat),
+    ChatAdministrators(BotCommandScopeChatAdministrators),
+    ChatMember(BotCommandScopeChatMember),
+}
+
+impl std.Json for BotCommandScope {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .Default(inner) => inner.to_json(mut out, mut at),
+            .AllPrivateChats(inner) => inner.to_json(mut out, mut at),
+            .AllGroupChats(inner) => inner.to_json(mut out, mut at),
+            .AllChatAdministrators(inner) => inner.to_json(mut out, mut at),
+            .Chat(inner) => inner.to_json(mut out, mut at),
+            .ChatAdministrators(inner) => inner.to_json(mut out, mut at),
+            .ChatMember(inner) => inner.to_json(mut out, mut at),
+        }
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } {
+        BotCommandScope.from_json_at(bytes, mut at, 0)?
+    }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let value = std.json.Value.from_json_at(bytes, mut at, depth)?
+        if looks_like(value, "type", "chat_member", ["chat_id", "user_id"]) {
+            return .ChatMember(std.json.decode<BotCommandScopeChatMember>(value.encode())?)
+        }
+        if looks_like(value, "type", "chat", ["chat_id"]) {
+            return .Chat(std.json.decode<BotCommandScopeChat>(value.encode())?)
+        }
+        if looks_like(value, "type", "chat_administrators", ["chat_id"]) {
+            return .ChatAdministrators(std.json.decode<BotCommandScopeChatAdministrators>(value.encode())?)
+        }
+        if looks_like(value, "type", "default", []) {
+            return .Default(std.json.decode<BotCommandScopeDefault>(value.encode())?)
+        }
+        if looks_like(value, "type", "all_private_chats", []) {
+            return .AllPrivateChats(std.json.decode<BotCommandScopeAllPrivateChats>(value.encode())?)
+        }
+        if looks_like(value, "type", "all_group_chats", []) {
+            return .AllGroupChats(std.json.decode<BotCommandScopeAllGroupChats>(value.encode())?)
+        }
+        if looks_like(value, "type", "all_chat_administrators", []) {
+            return .AllChatAdministrators(std.json.decode<BotCommandScopeAllChatAdministrators>(value.encode())?)
+        }
+        fail std.json.Bad { at: 0, expected: "BotCommandScope", found: .Missing }
+    }
+    fn absent() -> Self fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, expected: "BotCommandScope", found: .Missing }
+    }
+}

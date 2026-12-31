@@ -1,0 +1,47 @@
+namespace plasmagram
+
+test "types: an update with a command message is read from JSON" {
+    let update = std.json.decode<Update>(
+        r#"{"update_id":7,"message":{"message_id":1,"date":1700000000,"chat":{"id":-1001,"type":"supergroup","title":"Club"},"from":{"id":9007199254740993,"is_bot":false,"first_name":"Sia"},"text":"/start","entities":[{"type":"bot_command","offset":0,"length":6}]}}"#,
+    )?
+    assert update.update_id == 7
+    let .Some(message) = update.message else { fail std.json.Bad { at: 0, expected: "a message", found: .Missing } }
+    assert message.chat.id == -1001
+    assert message.chat.type == "supergroup"
+    assert message.from is .Some(_)
+    assert message.text is .Some(_)
+}
+
+test "types: an entity kind added later does not break reading" {
+    let entity = std.json.decode<MessageEntity>(r#"{"type":"brand_new","offset":0,"length":1,"extra":true}"#)?
+    assert entity.type == "brand_new"
+}
+
+test "types: a reply holds the message it answers as a plain object" {
+    let text = r#"{"message_id":2,"date":1,"chat":{"id":1,"type":"private"},"reply_to_message":{"message_id":1,"date":1,"chat":{"id":1,"type":"private"}}}"#
+    let message = std.json.decode<Message>(text)?
+    let .Some(replied) = message.reply_to_message else { fail std.json.Bad { at: 0, expected: "a message", found: .Missing } }
+    assert replied.get().message_id == 1
+    assert std.json.decode<Message>(std.json.encode(message))?.reply_to_message is .Some(_)
+}
+
+test "types: absent optional fields are not written" {
+    let user = User { id: 1, is_bot: true, first_name: "Bot" }
+    assert std.json.encode(user) == r#"{"id":1,"is_bot":true,"first_name":"Bot"}"#
+}
+
+// Large updates used to fill the stack of a test or a development build. A new Telegram field that
+// breaks a limit here probably belongs in a `Nested`.
+test "messages and updates stay small enough for the stack" {
+    assert std.mem.size_of<Message>() <= 12000
+    assert std.mem.size_of<Update>() <= 36000
+}
+
+test "an update keeps a nested message when it is read and written" {
+    let text = r#"{"update_id":1,"channel_post":{"text":"hi","message_id":5,"date":1,"chat":{"id":7,"type":"channel"}}}"#
+    let update = std.json.decode<Update>(text)?
+    let .Some(post) = update.channel_post else { fail std.json.Bad { at: 0, expected: "a post", found: .Missing } }
+    assert post.get().text == .Some("hi")
+    assert update.message == .None
+    assert std.json.encode(update) == text
+}
