@@ -50,7 +50,7 @@ Package {
     deps: [
         Dep {
             name: "plasmagram"
-            source: .Git { url: "https://github.com/siavashdelkhosh81/plasmagram.git", branch: "main" }
+            source: .Git { url: "https://github.com/siavashdelkhosh81/plasmagram.git", tag: "v0.1.0" }
             caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]
         }
         Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
@@ -107,7 +107,7 @@ blood pkg lock
 blood run
 ```
 
-`package.lock` keeps the exact versions you got. Run `blood pkg update plasmagram` to move to a newer one.
+`package.lock` keeps the exact versions you got. To move to a newer release, change the `tag` and run `blood pkg update plasmagram`.
 
 To make a program that you can copy to a server, run `blood build mybot.main --release -o ./mybot`.
 

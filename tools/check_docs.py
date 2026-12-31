@@ -77,7 +77,7 @@ with tempfile.TemporaryDirectory() as temp:
         subprocess.run([*git, *command], cwd=library, check=True)
     guide = (ROOT / "docs/guide/getting-started.md").read_text()
     manifest = re.search(r"^```text manifest\n(.*?)^```$", guide, re.M | re.S).group(1)
-    manifest, urls = re.subn(r'url: "[^"]*/plasmagram\.git"', f'url: "{library.as_uri()}"', manifest)
+    manifest, urls = re.subn(r'url: "[^"]*/plasmagram\.git", tag: "[^"]*"', f'url: "{library.as_uri()}", branch: "main"', manifest)
     if urls != 1:
         sys.exit("the manifest in getting-started.md does not name the library once")
     pin = re.search(r'toolchain: "[^"]*"', workspace).group(0)

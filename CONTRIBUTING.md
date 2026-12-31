@@ -50,5 +50,5 @@ Users install a Git tag, and their `package.lock` keeps its commit. So never mov
 
 1. Set `version` in `package.blood`.
 2. In `CHANGELOG.md`, rename "Unreleased" to the version and date, and say which Blood version it is made for.
-3. In `docs/blood-versions.md`, add a row for the release above the older ones.
+3. In `docs/blood-versions.md`, add a row for the release above the older ones. Put the new tag in `docs/guide/getting-started.md` and `skills/plasmagram/starter/package.blood`.
 4. Merge that. When the checks on `main` are green, tag that commit: `git tag v0.1.0 && git push origin v0.1.0`.
