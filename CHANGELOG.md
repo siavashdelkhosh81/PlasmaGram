@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.1.0 (2026-12-31)
 
 The first version: Bot API 10.5, routing, long polling, webhooks, sessions, uploads, downloads, keyboards, inline results, text helpers and login checks.
 

@@ -4,7 +4,8 @@ Blood is young, and a new version often breaks older code. Pick the PlasmaGram r
 
 | PlasmaGram | Made for Blood | Also passes all tests on |
 |---|---|---|
-| `main` (no release yet) | 0.0.28 | 0.0.27, 0.0.26 |
+| `v0.1.0` | 0.0.28 | 0.0.27, 0.0.26 |
+| `main` | 0.0.28 | 0.0.27, 0.0.26 |
 
 - **Made for** is the version in `workspace.blood`. New code is written and checked with it.
 - **Also passes** means the same tests run on that version for every change. It is dropped when a newer Blood makes that impossible.
@@ -27,7 +28,7 @@ From 0.0.27 to 0.0.28, change only `toolchain` and run `blood pkg update`.
 
 ## Stay on one release
 
-When releases exist, name one in your `package.blood`, so that a change here cannot break your bot:
+Name a release in your `package.blood`, so that a change here cannot break your bot:
 
 ```text
 source: .Git { url: "https://github.com/siavashdelkhosh81/plasmagram.git", tag: "v0.1.0" }
