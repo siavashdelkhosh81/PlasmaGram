@@ -1,0 +1,21 @@
+name: release
+
+# Keeps a release pull request up to date. Merging it makes the tag and the GitHub release.
+# See CONTRIBUTING.md.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  release-please:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: googleapis/release-please-action@v5
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
