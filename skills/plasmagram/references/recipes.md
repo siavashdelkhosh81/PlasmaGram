@@ -1,6 +1,6 @@
 # Recipes
 
-Working code for the parts that are hard to guess. All of it compiles with Blood 0.0.28. Copy a part and change it.
+Working code for the parts that are hard to guess. All of it compiles with Blood 0.0.30. Copy a part and change it.
 
 - [Timers and work in the background](#timers-and-work-in-the-background)
 - [Slow work, such as AI calls](#slow-work-such-as-ai-calls)

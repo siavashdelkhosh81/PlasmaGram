@@ -25,7 +25,7 @@ fn routes(mut flow: plasmagram.Flow) needs { plasmagram.Telegram } fails { plasm
 
 You need Linux or an Apple Silicon Mac, with Git and Clang 16 or newer. Using another Blood version? See [which PlasmaGram fits it](docs/blood-versions.md).
 
-1. Install Blood `0.0.28`, as shown on [Blood's GitHub page](https://github.com/anomalyco/blood).
+1. Install Blood `0.0.30`, as shown on [Blood's GitHub page](https://github.com/anomalyco/blood).
 
 2. Open [@BotFather](https://t.me/BotFather) in Telegram, send `/newbot`, and copy the token it gives you.
 
