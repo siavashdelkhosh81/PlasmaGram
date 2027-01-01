@@ -1,5 +1,12 @@
 # Changes
 
+## [0.1.1](https://github.com/siavashdelkhosh81/PlasmaGram/compare/v0.1.0...v0.1.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* move to Blood 0.0.30 ([2a21281](https://github.com/siavashdelkhosh81/PlasmaGram/commit/2a21281b76909dcb780f58028bde29266296d14f))
+
 ## 0.1.0 (2026-12-31)
 
 The first version: Bot API 10.5, routing, long polling, webhooks, sessions, uploads, downloads, keyboards, inline results, text helpers and login checks.

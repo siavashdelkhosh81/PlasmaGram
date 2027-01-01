@@ -32,7 +32,7 @@ From 0.0.27 or later, change only `toolchain` and run `blood pkg update`.
 Name a release in your `package.blood`, so that a change here cannot break your bot:
 
 ```text
-source: .Git { url: "https://github.com/siavashdelkhosh81/plasmagram.git", tag: "v0.1.0" } // x-release-please-version
+source: .Git { url: "https://github.com/siavashdelkhosh81/plasmagram.git", tag: "v0.1.1" } // x-release-please-version
 ```
 
 `package.lock` then keeps the exact commit. Commit that file too. To move to another release, change the tag, set `toolchain` to its Blood version and run `blood pkg update`.
