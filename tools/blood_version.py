@@ -7,7 +7,7 @@
     tools/blood_version.py next          check and test on Blood's newest commit, built from source
 
 `try` and `next` change nothing in this checkout. `use` changes the pin, `package.lock`, the
-workflows and the docs, but not CHANGELOG.md or docs/blood-versions.md: those need a person's words.
+workflows and the docs, but not docs/blood-versions.md: that needs a person's words.
 """
 import concurrent.futures
 import json
@@ -179,7 +179,7 @@ def use_version(version):
             if old in text:
                 path.write_text(re.sub(rf"(?<![\d.]){re.escape(old)}(?![\d.]*\d)", version, text))
                 print(f"updated {path.relative_to(ROOT)}")
-    print(f"Moved from Blood {old} to {version}. Now add it to docs/blood-versions.md and CHANGELOG.md.")
+    print(f"Moved from Blood {old} to {version}. Now add it to docs/blood-versions.md.")
 
 
 match sys.argv[1:]:

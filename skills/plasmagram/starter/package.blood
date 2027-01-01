@@ -6,7 +6,7 @@ Package {
     deps: [
         Dep {
             name: "plasmagram"
-            source: .Git { url: "https://github.com/siavashdelkhosh81/plasmagram.git", tag: "v0.1.0" }
+            source: .Git { url: "https://github.com/siavashdelkhosh81/plasmagram.git", tag: "v0.1.0" } // x-release-please-version
             caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]
         }
         Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
