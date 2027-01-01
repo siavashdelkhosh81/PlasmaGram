@@ -4,8 +4,8 @@ Blood is young, and a new version often breaks older code. Pick the PlasmaGram r
 
 | PlasmaGram | Made for Blood | Also passes all tests on |
 |---|---|---|
-| `v0.1.0` | 0.0.28 | 0.0.27, 0.0.26 |
-| `main` | 0.0.28 | 0.0.27, 0.0.26 |
+| `v0.1.0` | 0.0.28 | 0.0.30, 0.0.29, 0.0.27, 0.0.26 |
+| `main` | 0.0.30 | 0.0.29, 0.0.28, 0.0.27, 0.0.26 |
 
 - **Made for** is the version in `workspace.blood`. New code is written and checked with it.
 - **Also passes** means the same tests run on that version for every change. It is dropped when a newer Blood makes that impossible.
@@ -17,14 +17,14 @@ GitHub also tests PlasmaGram on Blood's newest commit once a day, under "next Bl
 
 The library is the same, but `package.blood` is written a little differently. In [Getting started](guide/getting-started.md), take `source: .Blood, ` out of each `Grant`. Newer versions need it there, and 0.0.26 refuses it.
 
-## Move a bot from Blood 0.0.26 to 0.0.28
+## Move a bot from Blood 0.0.26 to a newer version
 
-1. In `package.blood`, set `toolchain: "0.0.28"` and add `source: .Blood, ` to each `Grant`.
+1. In `package.blood`, set `toolchain: "0.0.30"` and add `source: .Blood, ` to each `Grant`.
 2. Add `Dep { name: "tls", source: .Blood, caps: [.Fs] }`, and remove the grant for `["http", "tls"]`.
 3. In `main`, add `tls.Unaudited,` above `http.ClientFetch(...)`. Since 0.0.27, Blood asks each program to choose its own TLS code. This is the same code as before, and it has not been audited.
 4. Run `blood pkg update`.
 
-From 0.0.27 to 0.0.28, change only `toolchain` and run `blood pkg update`.
+From 0.0.27 or later, change only `toolchain` and run `blood pkg update`.
 
 ## Stay on one release
 

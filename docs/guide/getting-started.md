@@ -4,10 +4,10 @@ You will run a small bot first, then make a project of your own.
 
 ## 1. Install Blood
 
-PlasmaGram is built with Blood `0.0.28`. You need Git and Clang 16 or newer. Blood runs on Linux and Apple Silicon Macs. Windows is experimental. Using another Blood version? See [which PlasmaGram fits it](../blood-versions.md).
+PlasmaGram is built with Blood `0.0.30`. You need Git and Clang 16 or newer. Blood runs on Linux and Apple Silicon Macs. Windows is experimental. Using another Blood version? See [which PlasmaGram fits it](../blood-versions.md).
 
 ```sh
-curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.28
+curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.30
 export PATH="$HOME/.blood/bin:$PATH"
 ```
 
@@ -46,7 +46,7 @@ Package {
     name: "mybot"
     version: "0.1.0"
     entry: "mybot.main"
-    toolchain: "0.0.28"
+    toolchain: "0.0.30"
     deps: [
         Dep {
             name: "plasmagram"

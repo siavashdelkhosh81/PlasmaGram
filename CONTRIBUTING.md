@@ -4,7 +4,7 @@ Bug reports and pull requests are welcome. For a large change, open an issue fir
 
 ## Set up
 
-Install Blood 0.0.28 as in [Getting started](docs/guide/getting-started.md#1-install-blood). Then, in this folder:
+Install Blood 0.0.30 as in [Getting started](docs/guide/getting-started.md#1-install-blood). Then, in this folder:
 
 ```sh
 blood check            # types

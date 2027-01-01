@@ -9,7 +9,7 @@ Blood is new, and you know little about it. Do not guess syntax or names. Start 
 
 ## 1. Start
 
-Blood `0.0.28`, Git and Clang 16 or newer are needed. To install Blood: `curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.28`, then add `~/.blood/bin` to `PATH`.
+Blood `0.0.30`, Git and Clang 16 or newer are needed. To install Blood: `curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.30`, then add `~/.blood/bin` to `PATH`.
 
 For a new bot, copy the starter. `SKILL` is the folder of this file, and `teashop` is the name of the bot (small letters and digits):
 

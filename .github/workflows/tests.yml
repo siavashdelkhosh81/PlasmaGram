@@ -10,15 +10,15 @@ permissions:
 
 jobs:
   tests:
-    name: Blood 0.0.28
+    name: Blood 0.0.30
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Install Blood 0.0.28
+      - name: Install Blood 0.0.30
         run: |
-          curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.28/tools/install/install.sh -o "$RUNNER_TEMP/install.sh"
-          sh "$RUNNER_TEMP/install.sh" --version 0.0.28
+          curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.30/tools/install/install.sh -o "$RUNNER_TEMP/install.sh"
+          sh "$RUNNER_TEMP/install.sh" --version 0.0.30
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
       - run: blood check
       - run: blood lint
@@ -35,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        blood: ["0.0.27", "0.0.26"]
+        blood: ["0.0.29", "0.0.28", "0.0.27", "0.0.26"]
     steps:
       - uses: actions/checkout@v4
       - name: Install Blood ${{ matrix.blood }}
